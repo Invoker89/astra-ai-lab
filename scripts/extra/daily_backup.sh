@@ -16,7 +16,7 @@ if tar czf "$F" \
   --exclude='.hermes/logs' --exclude='.hermes/backups' \
   .hermes/scripts .hermes/skills .hermes/plugins .hermes/config.yaml .hermes/.env \
   .hermes/model_labels.json .hermes/cron/jobs.json .hermes/boot-runner.sh \
-  .hermes/api_server_key.txt .hermes/npu-active.conf 2>/dev/null; then
+  .hermes/api_server_key.txt .hermes/npu-active.conf .hermes/SOUL.md 2>/dev/null; then
   chmod 600 "$F"
   echo "$(date '+%F %T') backup ok $(stat -c%s "$F") bytes $F" >> "$LOG"
   ls -t "$D"/hermes-cfg-*.tar.gz 2>/dev/null | tail -n +8 | xargs -r rm -f

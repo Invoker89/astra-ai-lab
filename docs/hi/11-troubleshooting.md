@@ -2,6 +2,9 @@
 
 ## Model और agent
 
+**«нарисуй …» कहने पर bot image के बजाय ASCII art भेजता है।**
+- `~/.hermes/SOUL.md` में `image_generate` इस्तेमाल करने का नियम होना चाहिए (उदाहरण — [`configs/SOUL.example.md`](../configs/SOUL.example.md))। `SOUL.md` बदलने के बाद **मौजूदा Telegram बातचीत पुराना system prompt cache कर लेती है** — bot को `/new` (या `/reset`) भेजें और request दोहराएँ; नई session नियम उठा लेती है (19.12.2026 को जाँचा: `/new` के बाद agent ने `tool_search`/`tool_describe` से `image_generate` ढूँढ़ा, HQ 1024×768 बनाया और Telegram में photo भेजी)। यह भी देखें कि `local-sd` plugin enabled है और `/sd/status` → `ready: true`।
+
 **Bot अजीब जवाब देता है: `[OUT-OF-BAND USER MESSAGE …]` दोहराता है, tool call की जगह कच्चा JSON `{"tool":"web_search",...}` print करता है.**
 - `huihui-ai Qwen3-14B abliterated` («Универсал 14B») active है। इसका tool-calling कमज़ोर है। «Умный универсал» (GPT-OSS-20B MXFP4) पर switch करें:
   ```sh
