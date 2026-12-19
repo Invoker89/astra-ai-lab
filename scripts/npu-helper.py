@@ -1040,12 +1040,26 @@ SD_EDIT_MODELS = {
     "instruct": {
         "name": "InstructPix2Pix (SD1.5)",
         "file": HOME + "/.hermes/sd/instruct_pix2pix_fp16.safetensors",
-        "kind": "ip2p",
+        "kind": "ip2p", "lo": 256, "hi": 640, "area": 512.0 * 576.0,
+        "steps": 20, "cfg": 7.5, "img_cfg": 1.5, "steps_max": 60,
     },
     "inpaint": {
         "name": "SD1.5 Inpainting",
         "file": HOME + "/.hermes/sd/sd15_inpainting.safetensors",
-        "kind": "inpaint",
+        "kind": "inpaint", "lo": 256, "hi": 640, "area": 512.0 * 576.0,
+        "steps": 20, "cfg": 7.5, "img_cfg": 1.0, "steps_max": 60,
+    },
+    "img2img": {
+        "name": "SDXL-Turbo img2img",
+        "file": HOME + "/.hermes/sd/sdxl_turbo_fp16.safetensors",
+        "kind": "img2img", "lo": 384, "hi": 768, "area": 512.0 * 768.0,
+        "steps": 4, "cfg": 1.0, "strength": 0.55, "stops_npu": True, "steps_max": 12,
+    },
+    "img2img-fast": {
+        "name": "SD-Turbo img2img",
+        "file": HOME + "/.hermes/sd/sd_turbo.safetensors",
+        "kind": "img2img", "lo": 320, "hi": 640, "area": 512.0 * 576.0,
+        "steps": 4, "cfg": 1.0, "strength": 0.6, "stops_npu": False, "steps_max": 12,
     },
 }
 EDIT_MARK_COLORS = {
@@ -1636,15 +1650,18 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
     err = None
     final_w = final_h = 0
     gw = gh = 512
+    stopped_npu = False
+    npu_back = None
+    kind = m.get("kind") or "ip2p"
     try:
         from PIL import Image
         with Image.open(src_path) as oim:
             orig_w, orig_h = oim.size
             rgb = oim.convert("RGB")
-            gw, gh = _edit_work_dims(orig_w, orig_h)
+            gw, gh = _edit_work_dims(orig_w, orig_h, m.get("lo", 256), m.get("hi", 640), m.get("area", 512.0 * 576.0))
             work = rgb.resize((gw, gh), Image.LANCZOS)
             work.save(work_in, "PNG")
-        mask_img = _edit_build_mask(src_path, (gw, gh), mask_spec)
+        mask_img = _edit_build_mask(src_path, (gw, gh), mask_spec) if kind != "img2img" else None
         if mask_img is not None:
             mask_img.save(work_mask, "PNG")
         if do_upscale:
@@ -1653,18 +1670,31 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
             final_h = max(64, int(round(orig_h * s)))
         else:
             final_w, final_h = gw, gh
-        cmd = [SD_BIN, "-m", m["file"], "-p", prompt, "--steps", str(steps),
-               "--cfg-scale", "%.2f" % cfg_scale, "--img-cfg-scale", "%.2f" % img_cfg_scale,
-               "--sampling-method", "euler_a", "--scheduler", "karras",
-               "-W", str(gw), "-H", str(gh), "-s", str(seed), "--vae-tiling",
-               "--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
-        if neg_prompt:
-            cmd += ["-n", neg_prompt]
-        if mask_img is not None:
-            cmd += ["-i", work_in, "--mask", work_mask, "--strength", "%.2f" % strength]
+        if kind == "img2img":
+            cmd = [SD_BIN, "-m", m["file"], "-i", work_in, "-p", prompt, "--steps", str(steps),
+                   "--cfg-scale", "%.2f" % cfg_scale, "-W", str(gw), "-H", str(gh), "-s", str(seed),
+                   "--strength", "%.2f" % strength, "--vae-tiling",
+                   "--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
+            if neg_prompt and cfg_scale > 1.0:
+                cmd += ["-n", neg_prompt]
         else:
-            cmd += ["-r", work_in]
+            cmd = [SD_BIN, "-m", m["file"], "-p", prompt, "--steps", str(steps),
+                   "--cfg-scale", "%.2f" % cfg_scale, "--img-cfg-scale", "%.2f" % img_cfg_scale,
+                   "--sampling-method", "euler_a", "--scheduler", "karras",
+                   "-W", str(gw), "-H", str(gh), "-s", str(seed), "--vae-tiling",
+                   "--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
+            if neg_prompt:
+                cmd += ["-n", neg_prompt]
+            if mask_img is not None:
+                cmd += ["-i", work_in, "--mask", work_mask, "--strength", "%.2f" % strength]
+            else:
+                cmd += ["-r", work_in]
         cmd += ["-o", base_out]
+        if m.get("stops_npu"):
+            _img_upd(percent=3, message="Останавливаю NPU на время SDXL…")
+            _stop_npu_for_sd()
+            stopped_npu = True
+            _img_upd(percent=5, message="Запускаю SDXL-Turbo…")
         with open(log_path, "wb") as lf:
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=IMG_DIR, env=sd_env)
             last_poll = 0.0
@@ -1739,23 +1769,29 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
                     os.remove(p)
             except Exception:
                 pass
+    if stopped_npu:
+        _img_upd(percent=99, message="Возвращаю NPU…")
+        npu_back = _restart_npu_after_sd()
     elapsed = round(time.time() - t0, 1)
     if ok:
+        msg = "Готово за %.1f с%s" % (elapsed, " · HQ (Real-ESRGAN)" if do_upscale else "")
+        if stopped_npu and npu_back is False:
+            msg += " · NPU не поднялся — проверьте модели"
         _img_upd(stage="done", percent=100, file=out_name, seconds=elapsed, width=final_w, height=final_h,
-                 upscale=(2 if do_upscale else 1), base_width=gw, base_height=gh, npu_restarted=None,
-                 message="Готово за %.1f с%s" % (elapsed, " · HQ (Real-ESRGAN)" if do_upscale else ""))
+                 upscale=(2 if do_upscale else 1), base_width=gw, base_height=gh, npu_restarted=npu_back,
+                 message=msg)
     else:
         err = err or "неизвестная ошибка"
-        _img_upd(stage="error", error=err, message="Ошибка редактирования: " + err[:240], seconds=elapsed, npu_restarted=None)
+        _img_upd(stage="error", error=err, message="Ошибка редактирования: " + err[:240], seconds=elapsed,
+                 npu_restarted=npu_back)
 
 
-def _edit_work_dims(ow, oh):
-    """Ближайшая к исходной пропорции пара размеров, кратная 64, площадью ~512×576."""
+def _edit_work_dims(ow, oh, lo=256, hi=640, target_area=512.0 * 576.0):
+    """Ближайшая к исходной пропорции пара размеров, кратная 64, с площадью около target_area."""
     ratio = float(ow) / max(1.0, float(oh))
-    target_area = 512.0 * 576.0
     best = None
-    for gw in range(256, 641, 64):
-        for gh in range(256, 641, 64):
+    for gw in range(int(lo), int(hi) + 1, 64):
+        for gh in range(int(lo), int(hi) + 1, 64):
             r = gw / float(gh)
             score = abs(math.log(r / ratio)) * 14.0 + abs(math.log((gw * gh) / target_area)) * 0.6
             if best is None or score < best[0]:
@@ -1790,34 +1826,43 @@ def start_edit_job(body):
     model_id = str(body.get("model") or ("inpaint" if wants_mask else "instruct")).strip().lower()
     aliases = {"ip2p": "instruct", "pix2pix": "instruct", "instruct-pix2pix": "instruct",
                "instruct_pix2pix": "instruct", "sd15-inpaint": "inpaint", "sd-inpaint": "inpaint",
-               "inpainting": "inpaint"}
+               "inpainting": "inpaint", "restyle": "img2img", "regenerate": "img2img",
+               "img2img-sdxl": "img2img", "sdxl": "img2img", "restyle-fast": "img2img-fast",
+               "img2img-sd": "img2img-fast", "fast": "img2img-fast", "sd-turbo": "img2img-fast"}
     model_id = aliases.get(model_id, model_id)
     if model_id not in SD_EDIT_MODELS:
         raise ValueError("неизвестная модель редактирования: " + model_id)
     m = SD_EDIT_MODELS[model_id]
     if not os.path.isfile(m["file"]):
         raise RuntimeError("Модель %s не найдена на планшете (%s)" % (m["name"], os.path.basename(m["file"])))
+    kind = m.get("kind") or "ip2p"
     if model_id == "inpaint" and not wants_mask:
         raise ValueError("для inpainting нужна маска (mask.color / mask.rects / mask.path)")
+    if kind == "img2img":
+        mask_spec = {}
+        wants_mask = False
+    default_steps = int(m.get("steps") or 20)
     try:
-        steps = int(body.get("steps") or 20)
+        steps = int(body.get("steps") or default_steps)
     except Exception:
-        steps = 20
-    steps = max(4, min(60, steps))
+        steps = default_steps
+    steps = max(1, min(int(m.get("steps_max") or 60), steps))
     try:
         seed = int(body.get("seed") if body.get("seed") is not None else -1)
     except Exception:
         seed = -1
+    default_strength = float(m.get("strength") or (0.85 if model_id == "inpaint" else 0.55))
     try:
-        strength = float(body.get("strength") if body.get("strength") is not None else 0.85)
+        strength = float(body.get("strength") if body.get("strength") is not None else default_strength)
     except Exception:
-        strength = 0.85
-    strength = max(0.15, min(1.0, strength))
+        strength = default_strength
+    strength = max(0.1, min(1.0, strength))
+    default_cfg = float(m.get("cfg") or 7.5)
     try:
-        cfg_scale = float(body.get("cfg_scale") if body.get("cfg_scale") is not None else 7.5)
+        cfg_scale = float(body.get("cfg_scale") if body.get("cfg_scale") is not None else default_cfg)
     except Exception:
-        cfg_scale = 7.5
-    default_img_cfg = 1.5 if model_id == "instruct" else 1.0
+        cfg_scale = default_cfg
+    default_img_cfg = float(m.get("img_cfg") if m.get("img_cfg") is not None else 1.0)
     try:
         img_cfg_scale = float(body.get("img_cfg_scale") if body.get("img_cfg_scale") is not None else default_img_cfg)
     except Exception:

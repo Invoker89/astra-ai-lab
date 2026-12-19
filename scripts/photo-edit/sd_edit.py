@@ -6,6 +6,8 @@
   sd_edit.py --image /path/photo.jpg --prompt "make the person smile, happy facial expression"
   sd_edit.py --image /path/photo.jpg --mode inpaint --mask-color magenta \
       --prompt "empty asphalt street, no shovel, natural background"
+  sd_edit.py --image /path/photo.jpg --mode restyle --strength 0.55 \
+      --prompt "watercolor painting of the same scene, soft colors, detailed"
 """
 import argparse
 import json
@@ -138,14 +140,14 @@ def main():
     ap = argparse.ArgumentParser(description="Редактирование фото (InstructPix2Pix / Inpainting) через локальный helper")
     ap.add_argument("--image", default="", help="путь к фото (по умолчанию — самый свежий файл в ~/.hermes/cache/images)")
     ap.add_argument("--prompt", required=True, help="что сделать (на английском для лучшего качества)")
-    ap.add_argument("--mode", choices=["auto", "instruct", "inpaint"], default="auto")
+    ap.add_argument("--mode", choices=["auto", "instruct", "inpaint", "restyle", "restyle-fast", "regenerate"], default="auto")
+    ap.add_argument("--strength", type=float, default=0.0, help="сила изменения для restyle/img2img (0.3–0.8) или inpainting (0.5–1.0)")
     ap.add_argument("--mask-color", default="magenta", help="цвет(а) пометки: magenta, pink, red, green, blue, yellow, orange или #hex")
     ap.add_argument("--mask-tolerance", type=int, default=80)
     ap.add_argument("--mask-rects", default="", help="прямоугольники 'x0,y0,x1,y1;...' (нормированные 0..1 или пиксели)")
     ap.add_argument("--mask-path", default="", help="готовая маска (PNG)")
     ap.add_argument("--negative", default="")
     ap.add_argument("--steps", type=int, default=0)
-    ap.add_argument("--strength", type=float, default=0.0)
     ap.add_argument("--cfg-scale", type=float, default=0.0)
     ap.add_argument("--img-cfg-scale", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=-1)
@@ -175,11 +177,18 @@ def main():
     if mode == "inpaint" and not has_geom_mask and mask_px <= 60:
         fail("На фото не найдена цветная пометка (%s). Попросите пользователя закрасить объект ярко-розовым/пурпурным маркером (magenta, #FF00FF) в редакторе фото Telegram и прислать фото заново." % args.mask_color, 3,
              {"mask_pixels": mask_px})
+    if mode in ("restyle", "restyle-fast", "regenerate") and mask_px > 60 and not args.strength:
+        print("note: цветная пометка на фото игнорируется в режиме %s (нужен --mode inpaint для inpainting)" % mode, file=sys.stderr)
+    if mode == "regenerate":
+        mode = "restyle"
+        if not args.strength:
+            args.strength = 0.72
 
+    model = {"inpaint": "inpaint", "instruct": "instruct", "restyle": "img2img", "restyle-fast": "img2img-fast"}.get(mode, "instruct")
     body = {
         "image": image,
         "prompt": args.prompt.strip(),
-        "model": "inpaint" if mode == "inpaint" else "instruct",
+        "model": model,
         "upscale": not args.no_upscale,
         "seed": args.seed,
     }
