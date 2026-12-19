@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.3] — 2026-12-20
+
+Sending created files through Telegram.
+
+### Added
+- "File delivery" rule in `~/.hermes/SOUL.md` (and `configs/SOUL.example.md`): when the user asks for a file or the agent created/downloaded files, the final reply must attach them as `MEDIA:/absolute/path/to/file` lines (one per file) instead of pasting contents or only printing the path; secrets (`.env`, keys, keystore) must never be attached. Existing Telegram sessions need `/new` to pick up the new SOUL.
+- `docs/11-troubleshooting.md` RU/EN/HI: new section "Бот не присылает созданные файлы" — root cause (model ignores the transport's MEDIA hint), manual `hermes send -t telegram "MEDIA:/abs/path"` check, `/new` requirement, 50 MB bot document limit, API server does not inline non-image MEDIA.
+
+### Verified
+- `hermes send -t telegram "… MEDIA:/data/data/com.termux/files/home/.hermes/tmp/hermes_file_send_test.txt"` → `Sent to telegram home channel`, exit code 0 (test file delivered).
+- Device `~/.hermes/SOUL.md` 2794 B (md5 `b478f2f3…`), backup `SOUL.md.bak-before-media-rule-20261220` (2092 B, md5 `1b6fa9b7…`).
+- `check_docs.py`: 42 markdown files OK.
+
 ## [v1.0.2] — 2026-12-20
 
 Speed tuning for Hermes/GPT-OSS-20B (measured A/B on the tablet).

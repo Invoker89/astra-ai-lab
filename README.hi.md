@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | [English](README.en.md) | **हिन्दी**
 
-**संस्करण: v1.0.2** (20.12.2026) · [Changelog](CHANGELOG.md)
+**संस्करण: v1.0.3** (20.12.2026) · [Changelog](CHANGELOG.md)
 
 Android टैबलेट पर एक लोकल AI-लैब: **Termux + Hermes Agent + Hexagon NPU पर लोकल LLM + Telegram-बॉट + Vision + इमेज जनरेशन + cron/नोटिफिकेशन**।
 
@@ -14,7 +14,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 
 - **Hermes Agent** (NousResearch, v0.23.6 canary) Termux में: टूल्स वाला एजेंट (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` आदि), `127.0.0.1:8642` पर API-सर्वर और `127.0.0.1:9119` पर dashboard। प्रॉम्प्ट में सिर्फ़ लोकल स्किल्स लोड होते हैं (20 cybersecurity, `model-control`, `fetch-page-title`); टोकन बचाने के लिए 44 अनुपयोगी bundled स्किल्स `hermes skills opt-out --remove --yes` से बंद कर दिए गए हैं।
 - **Hexagon NPU पर लोकल LLM**, `llama.cpp` के ज़रिए (b12977 बिल्ड, HTP0:0–3): 8 GGUF मॉडल, स्लॉट («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), 64K कॉन्टेक्स्ट, और `npu-helper.py` के ज़रिए स्विचिंग व टूल प्रोफ़ाइल।
-- **Telegram-बॉट** (`@BotFather`): निजी मैसेज सिर्फ़ अनुमति वाले यूज़र्स को, `api.telegram.org` के ज़रिए long polling (ट्रैफ़िक Shadow Link LinkNET/WARP से जाता है, क्योंकि प्रोवाइडर ने सीधा एक्सेस ब्लॉक किया हुआ है)।
+- **Telegram-बॉट** (`@BotFather`): निजी मैसेज सिर्फ़ अनुमति वाले यूज़र्स को, `api.telegram.org` के ज़रिए long polling (ट्रैफ़िक Shadow Link LinkNET/WARP से जाता है, क्योंकि प्रोवाइडर ने सीधा एक्सेस ब्लॉक किया हुआ है)। बनाई गई files attachment के रूप में भेजता है, अगर agent `MEDIA:/absolute/path` lines देता है (`SOUL.md` में "File delivery" नियम; secrets कभी attach नहीं होते)।
 - **Cron, मॉनिटरिंग और नोटिफिकेशन**: gateway के अंदर शेड्यूलर — `health-watchdog` हर 15 मिनट, सुबह का digest 09:00 पर (मॉडल/RAM/SD/गैलरी/Vision/Telegram/VPN, USD/EUR→RUB दरें, चाहें तो मौसम, backup की ताज़गी), ऑटो-बैकअप 09:05 पर (बिना सीक्रेट), `vpn-keeper` हर 5 मिनट (tun0 + Telegram API जाँचता है और बंद होने पर Shadow Link दोबारा जोड़ता है); Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
 - **Vision**: Hexagon NPU पर Qwen3-VL-2B (पोर्ट 8084) + स्मार्ट `vision-proxy.py` (पोर्ट 8083), जो ज़रूरत पड़ने पर मुख्य LLM का on-demand स्वैप करता है।
 - **इमेज जनरेशन**: Adreno GPU पर SD-Turbo / SDXL-Turbo (Vulkan turnip) + Real-ESRGAN ×4 अपस्केल (HQ), helper API `/sd/*` और Hermes प्लगइन `image_gen/local-sd` (टूल `image_generate`)।

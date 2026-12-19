@@ -39,6 +39,12 @@
 **The bot is silent, but polling is "healthy".**
 - Check `TELEGRAM_ALLOWED_USERS` (your numeric id), that you are writing to this particular bot, and `gateway.log` — whether `response ready` appears. The model may be busy (Vision/SDXL/another request).
 
+**The bot does not send created files — it pastes their contents as text or only prints the path.**
+- Hermes' Telegram transport can send any file: the agent must put a separate line `MEDIA:/absolute/path/to/file` in its reply (one per file). The model does not always do this on its own (GPT-OSS-20B, especially with `reasoning_effort: low`), so an explicit "File delivery" rule was added to `~/.hermes/SOUL.md` (example: [`configs/SOUL.example.md`](../../configs/SOUL.example.md)); after a SOUL edit the existing Telegram session caches the old prompt — send the bot **`/new`** and repeat the request.
+- Test delivery manually: `hermes send -t telegram "MEDIA:/data/data/com.termux/files/home/.hermes/tmp/test.txt"` (expect `Sent to telegram home channel`, the file arrives as a document; a caption can be added in the same message before/after the MEDIA line).
+- If the bot still sends text: explicitly ask "send it as a file attachment via MEDIA"; for large files Telegram's bot document limit is 50 MB. Never send secrets (`.env`, keys, keystore) via MEDIA — the SOUL rule forbids it.
+- The API server (8642) does not inline non-image `MEDIA:` tags (see the api_server platform hint) — use Telegram for file delivery.
+
 **`ModuleNotFoundError: telegram` / `apscheduler` / `aiolimiter` on startup.**
 - Telegram dependencies are not installed in the Hermes venv. See [05](05-telegram-bot.md).
 

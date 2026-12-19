@@ -39,6 +39,12 @@
 **Бот молчит, но polling «healthy».**
 - Проверьте `TELEGRAM_ALLOWED_USERS` (ваш numeric id), что пишете именно этому боту, и `gateway.log` — идёт ли `response ready`. Модель может быть занята (Vision/SDXL/другой запрос).
 
+**Бот не присылает созданные файлы — вставляет их содержимое текстом или пишет только путь.**
+- Транспорт Telegram в Hermes умеет присылать любые файлы: агент должен поставить в ответе отдельную строку `MEDIA:/абсолютный/путь/к/файлу` (для каждого файла свою). Модель не всегда делает это сама (GPT-OSS-20B, особенно с `reasoning_effort: low`), поэтому в `~/.hermes/SOUL.md` добавлено правило «File delivery» (пример — [`configs/SOUL.example.md`](../configs/SOUL.example.md)); после правки SOUL существующая Telegram-сессия кэширует старый промпт — отправьте боту **`/new`** и повторите просьбу.
+- Проверить доставку вручную: `hermes send -t telegram "MEDIA:/data/data/com.termux/files/home/.hermes/tmp/test.txt"` (ожидается `Sent to telegram home channel`, файл приходит документом; подпись можно добавить в том же сообщении до/после строки с MEDIA).
+- Если бот всё равно присылает текст: попросите явно «пришли как файл-вложение через MEDIA»; при больших файлах Telegram-лимит на документ — 50 МБ (для бота). Секреты (`.env`, ключи, keystore) через MEDIA отправлять нельзя — правило в SOUL это запрещает.
+- Для API-сервера (8642) не-картиночные `MEDIA:` не встраиваются (см. подсказку платформы api_server) — файлы через Telegram.
+
 **`ModuleNotFoundError: telegram` / `apscheduler` / `aiolimiter` при старте.**
 - В venv Hermes не установлены зависимости Telegram. См. [05](05-telegram-bot.md#шаг-4-зависимости-telegram-в-venv-hermes).
 
