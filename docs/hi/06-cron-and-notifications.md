@@ -1,0 +1,96 @@
+# 06. Cron, रिमाइंडर और नोटिफिकेशन
+
+Hermes का scheduler **gateway के अंदर** चलता है (`hermes gateway run`), अलग daemon की ज़रूरत नहीं है। डेटा `~/.hermes/cron/` में रहता है (`jobs.json`, `executions.db`, `output/`)।
+
+## स्थिति की जाँच
+
+```sh
+hermes cron status
+hermes cron list
+hermes cron doctor
+```
+
+`hermes cron status` को `Gateway is running — cron jobs will fire automatically` और ताज़ा `Ticker heartbeat` दिखाना चाहिए। Scheduler का tick लगभग हर मिनट होता है; जिन tasks का समय आ गया है, वे ~1 मिनट के अंदर शुरू हो जाते हैं।
+
+## बिना LLM तुरंत डिलीवरी
+
+```sh
+echo "Привет из Termux $(date +%H:%M)" | hermes send -t telegram
+# или:
+hermes send -t telegram -f /path/to/text.txt
+```
+
+`hermes send` `.env` से token और `config.yaml` से platform लेता है, LLM शामिल नहीं होता — डिलीवरी तुरंत होती है। आसान notifications के लिए यह सबसे अच्छा तरीका है।
+
+## No-agent cron (रिमाइंडर/अलर्ट के लिए recommended)
+
+Script को `~/.hermes/scripts/` में रखा जाता है; इसका **stdout एक message के रूप में deliver होता है** (खाली output = कुछ न भेजें)। यह तुरंत काम करता है और NPU नहीं घेरता।
+
+`~/.hermes/scripts/reminder.sh` का उदाहरण:
+
+```sh
+#!/bin/sh
+echo "Напоминание: проверить бэкап Hermes"
+```
+
+```sh
+chmod +x ~/.hermes/scripts/reminder.sh
+hermes cron create "5m" "ignored" --name reminder-backup \
+  --script reminder.sh --no-agent --deliver telegram --repeat 1
+```
+
+- `"5m"` — 5 मिनट बाद एक बार run; `every 2h`, cron expressions जैसे `0 9 * * *` आदि supported हैं।
+- `--repeat 1` — एक बार की task; पूरी होने के बाद यह `hermes cron list` से गायब हो जाती है।
+- `--deliver telegram` — `TELEGRAM_HOME_CHANNEL` में; `telegram:<chat_id>` या `local` भी दे सकते हैं।
+- History/results देखने के लिए: `hermes cron runs <job_id>` या `sqlite3 ~/.hermes/cron/executions.db "select job_id,status,delivery_outcome,started_at,finished_at from executions order by rowid desc limit 5"` (sqlite3 न हो तो Python `sqlite3` इस्तेमाल करें)।
+
+जाँचा हुआ उदाहरण — [`scripts/extra/cron_test_notify.sh`](../../scripts/extra/cron_test_notify.sh)। हमारे test में no-agent task <1 s में पूरी हुई, `status=completed`, `delivery_outcome=delivered`।
+
+## Agent वाली cron task
+
+अगर task को agent (tools वाले LLM) से करवाना हो:
+
+```sh
+hermes cron create "2m" "Напиши в чат ровно одну строку: Проверка cron-агента прошла." \
+  --name cron-agent-test --deliver telegram --repeat 1
+```
+
+- हमारे test में ऐसी task **~107 s** में पूरी हुई (GPT-OSS-20B), `completed`, `delivered`।
+- Model/provider fix कर सकते हैं: `--model`, `--provider`, `--reasoning-effort`; speed के लिए हल्का model/कम context — पर tool quality का ध्यान रखें।
+- Agent हमेशा simple prompt नहीं मानता: दूसरे test में («2 मिनट बाद reminder बनाओ» की request पर) GPT-OSS ने 314 s और 18 API calls में बेकार नाम वाली task बनाई, फिर गलत command `hermes telegram send` (सही है — `hermes send -t telegram`) के साथ `telegram-reminder` skill बनाने की कोशिश की। नतीजा: **reminders के लिए no-agent cron या `hermes send` इस्तेमाल करें, agent नहीं**।
+
+## उपयोगी उदाहरण
+
+- **रोज़ 9:00 बजे daily summary/reminder**:
+
+```sh
+hermes cron create "0 9 * * *" "ignored" --name morning-reminder \
+  --script morning.sh --no-agent --deliver telegram
+```
+
+- **हर घंटे जाँचें कि gateway/tunnel ज़िंदा है** (no-agent script `curl -m 3 http://127.0.0.1:9120/status` check करता है और सब ठीक हो तो चुप रहता है):
+
+```sh
+#!/bin/sh
+# ~/.hermes/scripts/watchdog.sh
+curl -s -m 4 http://127.0.0.1:9120/status | grep -q '"gateway": 200' || echo "Hermes helper/gateway недоступен $(date +%H:%M)"
+```
+
+```sh
+hermes cron create "every 15m" "ignored" --name watchdog --script watchdog.sh --no-agent --deliver telegram
+```
+
+- **हटाना/pause करना**:
+
+```sh
+hermes cron pause <job_id>
+hermes cron resume <job_id>
+hermes cron cancel <job_id>    # остановить текущий запуск
+hermes cron remove <job_id>
+```
+
+## सीमाएँ
+
+- Scheduler gateway के अंदर रहता है: अगर gateway बंद है/क्रैश हो गया है, तो tasks तब तक नहीं चलेंगे जब तक वह फिर से शुरू न हो। `cron.catch_up_missed`/`--catch-up` तय करते हैं कि लौटने पर miss हुए runs के साथ क्या होगा।
+- Timezone system का होता है (हमारी configuration में UTC+3, Europe/Moscow); `--timezone` से set कर सकते हैं।
+- `gateway.log` और `executions.db` में समय local है; Shadow Link के diagnostic log में UTC।

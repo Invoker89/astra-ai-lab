@@ -1,0 +1,188 @@
+# 08. Image Generation: SD-Turbo / SDXL-Turbo + Real-ESRGAN
+
+Local text-to-image generation via `stable-diffusion.cpp` (the `sd-cli-vkhex` binary), on the Adreno GPU through **Vulkan turnip**. Available in two ways:
+
+1. **Helper HTTP API** (`npu-helper.py`, port 9120): `/sd/status`, `POST /sd/generate`, `GET /sd/image?name=...`, `POST /sd/delete`. Used by the app/dashboard and the Hermes plugin.
+2. **Hermes `image_generate` tool** via the `image_gen/local-sd` plugin ([`scripts/plugin-local-sd/`](../../scripts/plugin-local-sd/)). The plugin calls the helper's `/sd/generate`, waits for the result, and returns the file path in `~/.hermes/images/`.
+
+## 1. Models and Upscaler
+
+| File | Source | Size | Purpose |
+|---|---|---|---|
+| `sd_turbo.safetensors` | `https://huggingface.co/stabilityai/sd-turbo/resolve/main/sd_turbo.safetensors` | 5 214 561 328 B (~4.85 GiB) | SD-Turbo, 512–768 px, 4 steps |
+| `sdxl_turbo_fp16.safetensors` | `https://huggingface.co/stabilityai/sdxl-turbo/resolve/main/sd_xl_turbo_1.0_fp16.safetensors` | 6 938 081 905 B (~6.46 GiB) | SDXL-Turbo, 512×768 portraits, 768×512 images |
+| `RealESRGAN_x4plus.pth` | `https://huggingface.co/lllyasviel/Annotators/resolve/main/RealESRGAN_x4plus.pth` | 67 040 989 B (~64 MiB) | ×4 upscale for HQ (1024×1024, etc.) |
+
+You can download them from a PC (`curl -L -C - -o ...`) and push them to the tablet, or use the helper's `/hf/download`. The files go into `~/.hermes/sd/`.
+
+> Do not use `RealESRGAN_x2.pth` / `RealESRGAN_x2plus.pth` — their weight format (12 input channels) is not supported by `sd-cli` (error "unsupported image upscaler input channels"). The working option is **x4plus** (3 input channels), followed by a Pillow LANCZOS resize to the target size.
+
+## 2. Build / Binaries
+
+The working binary is `sd-cli-vkhex` (statically linked Vulkan+Hexagon dependencies, built for Termux/Android NDK from `stable-diffusion.cpp` + `ggml` with `-DSD_VULKAN=ON -DGGML_VULKAN=ON`).
+
+Key build points (the full history is in `PLAN-HERMES.md` of the original project):
+
+- Termux packages: `clang cmake ninja shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno`.
+- For Hexagon: the NDK, a build of `libggml-htp-v79.so` (Hexagon backend), `libcdsprpc.so` from Termux packages (or the system).
+- For GPU turnip: a `vk/` bundle is assembled from Termux (`pack-vk.sh`): `libvulkan.so.1.4.371`, `libvulkan_freedreno.so`, dependencies (`libdrm`, `libz*`, `libxcb*`, `libwayland-client`, `libc++_shared`...) and `freedreno_icd.json`. An example script is [`scripts/extra/pack-vk.sh`](../../scripts/extra/pack-vk.sh) (adjust the `library_path` in the JSON to the directory where you put `vk/`).
+- The ready `sd-cli-vkhex` is placed in `~/.hermes/sd/sd-cli-vkhex` (chmod 755).
+
+Layout on the tablet:
+
+```
+~/.hermes/sd/
+├── sd-cli-vkhex                     # исполняемый (Vulkan+Hexagon)
+├── sd_turbo.safetensors
+├── sdxl_turbo_fp16.safetensors
+├── RealESRGAN_x4plus.pth
+└── vk/                              # turnip-бандл
+    ├── freedreno_icd.json           # "library_path": "<HOME>/.hermes/sd/vk/libvulkan_freedreno.so"
+    └── libvulkan*.so, libdrm.so, ...
+```
+
+Checking the Vulkan device from Termux:
+
+```sh
+export LD_LIBRARY_PATH="$HOME/.hermes/sd/vk:$PREFIX/lib"
+export VK_ICD_FILENAMES="$HOME/.hermes/sd/vk/freedreno_icd.json"
+export VK_DRIVER_FILES="$HOME/.hermes/sd/vk/freedreno_icd.json"
+"$HOME/.hermes/sd/sd-cli-vkhex" --list-devices
+# ожидаем: Vulkan0  Adreno (TM) 830 (turnip Mesa driver) ...
+```
+
+(For `--list-devices`, a message about `libcdsprpc.so` may appear — if you are not using Hexagon mode, it is harmless.)
+
+### Optional: Experimental NPU Image Engine
+
+In `/data/local/tmp/sd-hex/` you can deploy `sd-cli-vkhex`, `lib/libggml-htp-v79.so`, `lib/libcdsprpc.so`, `vk/` (the JSON points to `/data/local/tmp/sd-hex/vk/libvulkan_freedreno.so`), `run-job.sh` ([`scripts/extra/run-job.sh`](../../scripts/extra/run-job.sh)), and `models/` with safetensors. In this mode, the UNet is computed on `HTP0:0`, while TE/VAE run on Vulkan (`--backend "te=vulkan0,vae=vulkan0,diffusion=HTP0:0"`). Speed-wise it is **not faster than the GPU** (SD-Turbo ~78 s, SDXL ~138 s) and requires root/`/data/local/tmp`; in the helper these are the models `npu-turbo` and `npu-sdxl`. For normal operation, the GPU mode via `~/.hermes/sd/` is sufficient.
+
+## 3. Helper Patch (Already in `scripts/npu-helper.py`)
+
+In `npu-helper.py`:
+
+```python
+SD_BIN = HOME + "/.hermes/sd/sd-cli-vkhex"
+SD_VK_DIR = HOME + "/.hermes/sd/vk"
+SD_ICD = SD_VK_DIR + "/freedreno_icd.json"
+```
+
+In `run_image_job`, the environment for the `sd-cli-vkhex` process is set as follows:
+
+```python
+sd_env = dict(ENV)
+sd_env["LD_LIBRARY_PATH"] = SD_VK_DIR + os.pathsep + PREFIX + "/lib"
+sd_env["VK_ICD_FILENAMES"] = SD_ICD
+sd_env["VK_DRIVER_FILES"] = SD_ICD
+```
+
+and the arguments: `--vae-tiling --backend te=vulkan0,vae=vulkan0,diffusion=vulkan0`. Upscaling: `sd-cli -M upscale --upscale-model RealESRGAN_x4plus.pth --upscale-tile-size 128 -i base -o x4` → `Pillow` LANCZOS to the target size.
+
+Starting/restarting the helper:
+
+```sh
+pkill -f npu-helper.py
+setsid nohup python ~/.hermes/scripts/npu-helper.py >> ~/.hermes/logs/npu-helper.log 2>&1 < /dev/null &
+curl -s http://127.0.0.1:9120/sd/status
+# ready:true, models[].ready = true для установленных моделей
+```
+
+## 4. Helper API
+
+`POST http://127.0.0.1:9120/sd/generate`:
+
+```json
+{
+  "prompt": "a cozy wooden cabin in a snowy pine forest at sunset, photorealistic",
+  "width": 512,
+  "height": 512,
+  "steps": 4,
+  "seed": -1,
+  "model": "sd-turbo"
+}
+```
+
+- `model`: `sd-turbo` (default, 256–768 direct size) or `sdxl` (512–768); experimental `npu-turbo`/`npu-sdxl`.
+- `width`/`height`: 256..2048, multiples of 64, clamped to the model's bounds. If the size is > 768 → **HQ mode** is enabled: the base = half the size (within the model's min..max), then Real-ESRGAN ×4 and a resize to the target size (for example, 1024×1024 = base 512×512 + ESRGAN).
+- `steps`: 1..12 (usually 4 for turbo), `seed=-1` — random.
+- One generation at a time: a second POST while one is running → error "Generation already in progress".
+- For `sdxl`, the helper **stops the NPU `llama-server`** (port 8080) during generation and brings it back up afterwards (`npu_restarted` in the status). During SDXL generation, the text agent/bot is unavailable.
+
+Response: `202 {"ok": true, "job": {...}}`; status — `GET /sd/status` (`job.stage`: `generating` → `done`/`error`, `job.percent`, `job.message`, `job.file`, `job.seconds`, `job.npu_restarted`); image — `GET /sd/image?name=img_...png`; deletion — `POST /sd/delete {"name": "..."}`.
+
+Quick test from a PC (after `adb forward tcp:19120 tcp:9120`):
+
+```sh
+python scripts/extra/t_sd_api.py 512 512 "a cozy wooden cabin in a snowy pine forest"
+# или напрямую:
+curl -s -X POST http://127.0.0.1:19120/sd/generate -H 'Content-Type: application/json' \
+  -d '{"prompt":"red apple on wooden table, studio light","width":512,"height":512,"steps":4,"model":"sd-turbo"}'
+curl -s http://127.0.0.1:19120/sd/status
+```
+
+## 5. Hermes `local-sd` Plugin (the `image_generate` Tool)
+
+Installation:
+
+```sh
+mkdir -p ~/.hermes/plugins/image_gen/local-sd
+cp scripts/plugin-local-sd/plugin.yaml scripts/plugin-local-sd/__init__.py ~/.hermes/plugins/image_gen/local-sd/
+# в config.yaml:
+# image_gen:
+#   provider: local-sd
+# plugins:
+#   enabled:
+#   - image_gen/local-sd
+hermes config set image_gen.provider local-sd
+# при необходимости добавьте "image_gen/local-sd" в plugins.enabled (см. ниже)
+python /data/local/tmp/restart_gateway.py
+```
+
+Verification:
+
+```sh
+hermes plugins list | grep -A1 local-sd    # должен быть enabled, user
+hermes plugins validate ~/.hermes/plugins/image_gen/local-sd
+```
+
+> **Gotcha:** `hermes plugins enable local-sd` failed in our environment on `uv sync` (`psutil` from git → "Git executable not found"). We enabled the plugin by adding `image_gen/local-sd` to `plugins.enabled` in `config.yaml` manually (via ruamel.yaml or `hermes config set`), after which `hermes plugins list` showed `enabled`.
+
+How the plugin works:
+
+- `provider_id = local-sd`, catalog models: `sd-turbo` (default) and `sdxl`; the choice is made via `image_gen.model` in `config.yaml` (or the `model` argument, if the tool passes it).
+- `is_available()` queries `http://127.0.0.1:9120/sd/status` and returns `True` only if at least one model is ready. While no models are available, the `image_generate` tool is hidden from the agent's schema; after installing the models, restart the gateway.
+- `generate(prompt, aspect_ratio)`: sizes `landscape` 768×512, `square` 512×512, `portrait` 512×768; POST `/sd/generate`; polls `/sd/status` every 1.5 s (timeout 480 s); on completion returns `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., ...}`.
+- Images with a reference (`image_url`/`reference_image_urls`) and editing are **not supported** — the plugin will return `modality_unsupported`. Text-to-image only.
+- The plugin uses a private import, `plugins.image_gen._common.StaticImageGenProvider` (the Hermes validator flags this with a warning, but the plugin passes validation and works on v0.23.6).
+
+Testing the Hermes tool without Telegram:
+
+```sh
+export HERMES_HOME=/data/data/com.termux/files/home/.hermes
+/data/data/com.termux/files/usr/lib/hermes-agent/venv/bin/python /data/local/tmp/test_image_tool.py \
+  "a red apple on a wooden table, studio light" square
+```
+
+The script calls `registry.dispatch("image_generate", ...)`; the result should be JSON with `success: true` and a path to a file in `~/.hermes/images/`.
+
+## 6. Time and Memory Benchmarks
+
+Measurements from the project history (Adreno 830, turnip; SDXL — with the NPU stopped):
+
+- SD-Turbo 512×512, 4 steps: **~37–42 s** (sampling ~10 s, VAE decode ~19 s with `--vae-tiling`).
+- SDXL-Turbo 512×768: **~107–137 s** (via the helper with the NPU stop/restore cycle — ~137 s).
+- SD-Turbo HQ 1024×1024 (base 512 + Real-ESRGAN ×4): **~240 s**.
+- NPU recovery after SDXL: 8080 `/health` comes back; gateway 8642 keeps running.
+
+After reinstalling/restarting on the tablet, check `/sd/status`: `ready` and `models[].ready`. If a model is missing, the helper will honestly return the error "Model ... not found on the tablet".
+
+## 7. Limitations and Known Issues
+
+- **Direct 1024×1024** on SD-Turbo/SDXL via Vulkan turnip is unstable (`device lost` at step 2/VAE) — use HQ mode (base ≤768 + ESRGAN).
+- **`--vae-tiling` is mandatory** — without it, VAE decode crashes with `ErrorDeviceLost` while the NPU is running.
+- **Real-ESRGAN tile = 128**: tiles 256/512 cause `device lost`.
+- **Qwen-Image 2.1 / Turbo** is too heavy for Adreno 830/turnip (7B DiT, 8 steps ~5 min and risk of device lost) — we do not use it.
+- During SDXL generation, the NPU LLM is stopped; the Telegram bot only responds after the model returns.
+- During the HQ upscale of SD-Turbo, the NPU is not touched, but generation uses the GPU/memory and may slow the system down.
+- The helper deletes all temporary files (`.base_*.png`, `.x4_*.png`) after resizing.
+- SDXL needs ~7 GB of free RAM/swap for GPU memory: if there is not enough, stop other heavy processes.

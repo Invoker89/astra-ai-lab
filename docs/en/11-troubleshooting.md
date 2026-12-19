@@ -1,0 +1,98 @@
+# 11. Troubleshooting / Common Issues
+
+## Model and Agent
+
+**The bot replies strangely: repeats `[OUT-OF-BAND USER MESSAGE …]`, prints raw JSON `{"tool":"web_search",...}` instead of calling a tool.**
+- `huihui-ai Qwen3-14B abliterated` ("Universal 14B") is active. It has weak tool-calling. Switch to "Smart Universal" (GPT-OSS-20B MXFP4):
+  ```sh
+  python ~/.hermes/skills/model-control/model_control.py switch "Умный универсал"
+  ```
+- Do not use 14B for agentic/Telegram tasks; only for simple chat.
+
+**Bot/agent replies are very slow (1.5–4 minutes).**
+- This is a characteristic of GPT-OSS-20B running as an agent with a large system prompt/tools. Check `gateway.log` for lines like `response ready: ... time=... api_calls=...`.
+- For faster replies, you can try the "Fast Universal" slot (Qwen3-30B-A3B Q2_K), but tests show lower "intelligence" and less RAM headroom; GPT-OSS remains the primary model.
+- Do not run heavy tasks simultaneously (SDXL, multiple agentic cron jobs) — there is only one NPU.
+
+**After `switch`, the gateway is temporarily unavailable / Telegram does not respond for 1–2 minutes.**
+- Normal: the switch takes 45 s, then the helper restarts the NPU server and the gateway (~1–2 minutes). Wait for `helper /status`: `job.stage=done`, `gateway=200`. Do not switch again.
+
+**The tablet froze/rebooted after a model deployment.**
+- Keep `bootloop_guard.py` on hand for risky deployments; a safe config is GPT-OSS-20B or Qwen3-30B-A3B. Check ctx: **minimum 64K**; do not install models with a huge KV cache when RAM is short.
+- After a reboot, check `/data/local/tmp/npu-active.conf` (`su -c cat ...`).
+
+**Error `No module named 'nemo_relay'` in gateway.log.**
+- A Relay runtime warning, harmless in our build; it does not affect Telegram/tools.
+
+## Telegram
+
+**`ConnectError('All connection attempts failed')`, `ReadError`, `RECORD_LAYER_FAILURE`, `All connection attempts failed`.**
+- No access to `api.telegram.org`: check Shadow Link (LinkNET/WARP), `tun0`, `curl ... https://api.telegram.org/` → should be `302`. See [09](09-shadow-link-and-network.md). The gateway will restore polling by itself once the network returns.
+
+**The bot is silent, but polling is "healthy".**
+- Check `TELEGRAM_ALLOWED_USERS` (your numeric id), that you are writing to this particular bot, and `gateway.log` — whether `response ready` appears. The model may be busy (Vision/SDXL/another request).
+
+**`ModuleNotFoundError: telegram` / `apscheduler` / `aiolimiter` on startup.**
+- Telegram dependencies are not installed in the Hermes venv. See [05](05-telegram-bot.md).
+
+**`hermes plugins enable ...` / `hermes` fails on `uv sync` and `psutil @ git+https://github.com/...`: Git executable not found.**
+- The environment has no git, which `uv` needs to build psutil. Install `git` (`pkg install git`) or enable user plugins manually: add the key to `plugins.enabled` in `~/.hermes/config.yaml` (e.g. `image_gen/local-sd`) and restart the gateway. The plugin still passes `hermes plugins validate` and loads.
+
+## Vision
+
+**Vision is slow (50–90 s) or the main bot is unavailable during the request.**
+- Normal with a heavy main LLM: the proxy stops it, starts the VLM on the NPU, then brings the main model back (~30 s). If the main model is light (7–8B) and `MemAvailable >= 7 GB`, the VLM can be resident and responds faster.
+
+**Vision timeout / connection refused on 8083.**
+- Check whether `vision-proxy.py` is running (`ps`, `curl http://127.0.0.1:8083/v1/models`), whether helper 9120 is alive, and the logs `~/.hermes/logs/vision-proxy.log`, `/data/local/tmp/vision-npu.log`. Make sure `auxiliary.vision.base_url = http://127.0.0.1:8083/v1` and `timeout: 900`.
+
+**The VLM does not start on 8084.**
+- Check that `~/.hermes/vision/Qwen3-VL-2B-Instruct-Q4_K_M.gguf` and `mmproj-Qwen3-VL-2B-Instruct-Q8_0.gguf` exist, and run `su -c 'sh /data/local/tmp/start-vlm-npu.sh'` manually, then check the log `/data/local/tmp/vision-npu.log`. The Hexagon libraries from `llama-b12977/lib` are required.
+
+## Image Generation
+
+**`ready: false` in `/sd/status`, `image_generate` unavailable.**
+- Check that the files exist in `~/.hermes/sd/` (`sd-cli-vkhex`, `sd_turbo.safetensors`, `sdxl_turbo_fp16.safetensors`, `RealESRGAN_x4plus.pth`, `vk/`). Permissions: `sd-cli-vkhex` 755, the rest 644, owner — the Termux user.
+- Restart the helper after changes; check `curl http://127.0.0.1:9120/sd/status` and `~/.hermes/logs/npu-helper.log`.
+
+**`vk::Queue::submit: ErrorDeviceLost` / `[E] ... VAE decode`.**
+- Always use `--vae-tiling` (the helper already passes it). Do not generate 1024×1024 directly — use HQ (base ≤768 + Real-ESRGAN). Real-ESRGAN tile = 128.
+
+**`sd-cli` does not see Vulkan0 / crashes while loading libvulkan.**
+- Check `LD_LIBRARY_PATH=~/.hermes/sd/vk:$PREFIX/lib`, `VK_ICD_FILENAMES`/`VK_DRIVER_FILES` pointing to `~/.hermes/sd/vk/freedreno_icd.json`, and that `library_path` in the JSON points to the real path `.../vk/libvulkan_freedreno.so`. Permissions on `vk/*.so` — 755 (the Android partition may require the x bit).
+
+**SDXL hangs/the model does not come back after generation.**
+- The helper stops `llama-server` on 8080 via `adb shell pkill -f 'bin/llama-server'` and brings up `/data/local/tmp/hex-server-generic.sh`. Make sure the device is reachable over ADB locally (`127.0.0.1:5555` or the helper's root method), the file `hex-server-generic.sh` is in place, and `/status` shows `npu_health: true`. Manual NPU restart: `su -c 'sh /data/local/tmp/hex-server-generic.sh'`.
+
+**Error "Real-ESRGAN upscaler (x4plus) not found".**
+- Put `RealESRGAN_x4plus.pth` in `~/.hermes/sd/` (not x2/x2plus — they are not supported).
+
+## Browser, Terminal, Agent
+
+**Chromium crashes (`platform_shared_memory_region_posix.cc`, exit -5) during `browser_exec`.**
+- `TMPDIR` is missing. Set `TMPDIR=$PREFIX/tmp` in the gateway/helper environment (in our build, the helper and `restart_gateway.py`/autostart set it). Check `browser.executable_path` in `config.yaml`.
+
+**`process_manage: command not found` or similar in the tool log.**
+- The agent is trying to call a non-existent wrapper or made a mistake with a command in `terminal`; usually a one-off. Look at the final answer and the `session` logs.
+
+**The `image_generate` tool is not visible in the agent's schema.**
+- The `local-sd` plugin is not enabled in `plugins.enabled` or there is no ready SD model (`/sd/status` → `ready: false`). After installing the models, restart the gateway. Check: `hermes plugins list | grep local-sd`, `hermes tools list --platform api_server`.
+
+## Cron
+
+**A job does not fire.**
+- The gateway must be running (`hermes cron status` → `Gateway is running`, fresh heartbeat). Check `hermes cron list` (completed one-shot jobs disappear from active ones) and `hermes cron runs <id>`/`executions.db`. Remember the ~1 minute tick.
+
+**An agentic cron job hangs/does extra work.**
+- GPT-OSS is slow as an agent; complex wording can lead to dozens of calls. For reminders and notifications, use no-agent cron (`--script ... --no-agent`) or `hermes send -t telegram`.
+
+## Misc
+
+**Nothing came up after a reboot.**
+- Check `/data/local/tmp/hermes-boot-service.log`, `~/.hermes/logs/autostart.log`; Termux permissions (battery/autostart), the presence of `/data/adb/service.d/99-hermes-autostart.sh`, `boot-runner.sh`.
+
+**Out of memory (OOM).**
+- Look at `MemAvailable` in `/status`; do not run SDXL+Vision+heavy agentic tasks at the same time; if needed, switch to a lighter model (Qwen3-30B uses less RAM, 7–8B is even lighter). 12 GB of swap helps, but it is slow.
+
+**Need to roll back a model/slot.**
+- `python ~/.hermes/skills/model-control/model_control.py switch "Умный универсал"` (or another slot). As a last resort, manually edit `SOURCE` in `~/.hermes/npu-active.conf` and restart the helper/NPU server.

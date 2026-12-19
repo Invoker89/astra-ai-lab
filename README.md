@@ -1,5 +1,7 @@
 # Astra AI Lab
 
+🌐 **Русский** | [English](README.en.md) | [हिन्दी](README.hi.md)
+
 Локальная AI-лаборатория на Android-планшете: **Termux + Hermes Agent + локальные LLM на Hexagon NPU + Telegram-бот + Vision + генерация изображений + cron/уведомления**.
 
 Проект собран по рабочей конфигурации на планшете **RedMagic Astra (nubia NP05J, Snapdragon 8 Elite, Adreno 830, Android 16)** с root (Magisk) и приложением **Shadow Link** для обхода блокировки Telegram Bot API у интернет-провайдера.
