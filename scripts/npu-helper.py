@@ -1254,14 +1254,20 @@ def run_image_job(jid, prompt, width, height, steps, seed, out_name, model_id="s
                 up_rc = subprocess.call(up_cmd, stdout=ulf, stderr=subprocess.STDOUT, cwd=IMG_DIR, env=sd_env)
             if up_rc == 0 and os.path.isfile(x4_out) and os.path.getsize(x4_out) > 1000:
                 _img_upd(percent=98, message="Уменьшаю до %d×%d…" % (width, height))
-                _sd_resize(x4_out, out_path, width, height)
-                ok = os.path.isfile(out_path) and os.path.getsize(out_path) > 1000
-                if not ok:
-                    err = "не удалось сохранить итоговое изображение"
+                try:
+                    _sd_resize(x4_out, out_path, width, height)
+                except Exception as e:
+                    ok = False
+                    err = "ресайз не удался: " + str(e)[:200]
+                else:
+                    ok = os.path.isfile(out_path) and os.path.getsize(out_path) > 1000
+                    if not ok:
+                        err = "не удалось сохранить итоговое изображение"
             else:
                 ok = False
                 err = _sd_log_error(up_log, up_rc)
     except Exception as e:
+        ok = False
         err = str(e)[:300]
     finally:
         if upscale > 1:
@@ -1275,6 +1281,9 @@ def run_image_job(jid, prompt, width, height, steps, seed, out_name, model_id="s
             _img_upd(percent=99, message="Возвращаю NPU…")
             npu_back = _restart_npu_after_sd()
     elapsed = round(time.time() - t0, 1)
+    if ok and upscale > 1 and not (os.path.isfile(out_path) and os.path.getsize(out_path) > 1000):
+        ok = False
+        err = err or "итоговый файл не найден"
     if ok:
         msg = "Готово за %.1f с" % elapsed
         if upscale > 1:

@@ -167,11 +167,15 @@ Script `registry.dispatch("image_generate", ...)` call करता है; न�
 
 ## 6. समय और memory के अनुमान
 
-Project history से मापन (Adreno 830, turnip; SDXL — NPU रोककर):
+SD stack बहाल करने के बाद **19.12.2026** को जाँचा गया (Adreno 830, turnip; SDXL — NPU stop/return के साथ):
 
-- SD-Turbo 512×512, 4 steps: **~37–42 s** (sampling ~10 s, VAE decode ~19 s `--vae-tiling` के साथ)।
-- SDXL-Turbo 512×768: **~107–137 s** (helper के ज़रिए NPU stop/return cycle के साथ — ~137 s)।
-- SD-Turbo HQ 1024×1024 (base 512 + Real-ESRGAN ×4): **~240 s**।
+- **SD-Turbo 512×512, 4 steps: 61.7 s**, PNG 635,241 bytes — देखने में सही image (सर्दियों के जंगल में cabin)।
+- **SD-Turbo HQ 1024×1024** (512×512 base + Real-ESRGAN ×4 + LANCZOS): **229.1 s**, PNG 1,611,416 bytes — आँखों से जाँचा गया।
+- **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; generation के बाद helper: GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB।
+- **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; `registry.dispatch("image_generate", ...)` से call — `success: true`, 768×512, 80.6 s, file `~/.hermes/images/` में।
+- दोनों models का SHA-256 HuggingFace API (LFS) से मिलान किया: match।
+
+पुराने अनुमान (reset से पहले): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s।
 - SDXL के बाद NPU recovery: 8080 `/health` लौटता है; gateway 8642 काम करता रहता है।
 
 Tablet पर reinstall/restart के बाद `/sd/status` जाँचें: `ready` और `models[].ready`। अगर model मौजूद नहीं है — helper ईमानदारी से error «Модель ... не найдена на планшете» लौटाएगा।
@@ -186,3 +190,4 @@ Tablet पर reinstall/restart के बाद `/sd/status` जाँचें
 - SD-Turbo के HQ upscale के दौरान NPU नहीं छुआ जाता, पर generation GPU/memory लेती है और system को धीमा कर सकती है।
 - सभी temporary files (`.base_*.png`, `.x4_*.png`) helper resize के बाद delete कर देता है।
 - SDXL के लिए GPU memory हेतु ~7 GB खाली RAM/swap चाहिए: कम पड़े तो — दूसरे भारी processes रोकें।
+- HQ resize के लिए Termux में `python-pillow` चाहिए (`pkg install python-pillow`)। इसके बिना helper पहले बिना file के `done` दिखा देता था; अब (19.12.2026 से) resize error सही तरह job को `error` करता है और final file का अलग से check होता है।

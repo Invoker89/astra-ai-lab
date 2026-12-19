@@ -167,11 +167,15 @@ The script calls `registry.dispatch("image_generate", ...)`; the result should b
 
 ## 6. Time and Memory Benchmarks
 
-Measurements from the project history (Adreno 830, turnip; SDXL — with the NPU stopped):
+Verified after restoring the SD stack on **2026-12-19** (Adreno 830, turnip; SDXL — with NPU stop/restore):
 
-- SD-Turbo 512×512, 4 steps: **~37–42 s** (sampling ~10 s, VAE decode ~19 s with `--vae-tiling`).
-- SDXL-Turbo 512×768: **~107–137 s** (via the helper with the NPU stop/restore cycle — ~137 s).
-- SD-Turbo HQ 1024×1024 (base 512 + Real-ESRGAN ×4): **~240 s**.
+- **SD-Turbo 512×512, 4 steps: 61.7 s**, PNG 635,241 bytes — visually correct image (cabin in a winter forest).
+- **SD-Turbo HQ 1024×1024** (512×512 base + Real-ESRGAN ×4 + LANCZOS): **229.1 s**, PNG 1,611,416 bytes — visually verified.
+- **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; after generation the helper reports GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB.
+- **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; dispatched via `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 in 80.6 s, file in `~/.hermes/images/`.
+- SHA-256 of both models verified against the HuggingFace API (LFS): match.
+
+Historical benchmarks (before the reset): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s.
 - NPU recovery after SDXL: 8080 `/health` comes back; gateway 8642 keeps running.
 
 After reinstalling/restarting on the tablet, check `/sd/status`: `ready` and `models[].ready`. If a model is missing, the helper will honestly return the error "Model ... not found on the tablet".
@@ -186,3 +190,4 @@ After reinstalling/restarting on the tablet, check `/sd/status`: `ready` and `mo
 - During the HQ upscale of SD-Turbo, the NPU is not touched, but generation uses the GPU/memory and may slow the system down.
 - The helper deletes all temporary files (`.base_*.png`, `.x4_*.png`) after resizing.
 - SDXL needs ~7 GB of free RAM/swap for GPU memory: if there is not enough, stop other heavy processes.
+- HQ resize requires `python-pillow` in Termux (`pkg install python-pillow`). Without it, the helper used to report `done` with no file; now (since 2026-12-19) a resize error correctly marks the job as `error`, and a missing final file is checked separately.

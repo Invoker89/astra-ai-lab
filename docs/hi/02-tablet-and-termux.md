@@ -48,7 +48,7 @@ chromium-browser --version
 इमेज बनाने/चलाने के लिए (Vulkan turnip, शेडर):
 
 ```sh
-pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno
+pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno python-pillow
 ```
 
 > `sd-cli` के लिए turnip बंडल की बहाली [08-image-generation.md](08-image-generation.md) में बताई गई है। Vision/LLM NPU के लिए इसकी ज़रूरत नहीं।

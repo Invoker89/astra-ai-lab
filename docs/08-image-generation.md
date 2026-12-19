@@ -167,11 +167,15 @@ export HERMES_HOME=/data/data/com.termux/files/home/.hermes
 
 ## 6. Ориентиры по времени и памяти
 
-Замеры из истории проекта (Adreno 830, turnip; SDXL — с остановкой NPU):
+Проверено после восстановления SD-стека **19.12.2026** (Adreno 830, turnip; SDXL — с остановкой/возвратом NPU):
 
-- SD-Turbo 512×512, 4 шага: **~37–42 с** (сэмплинг ~10 с, VAE decode ~19 с с `--vae-tiling`).
-- SDXL-Turbo 512×768: **~107–137 с** (через helper с циклом остановки/возврата NPU — ~137 с).
-- SD-Turbo HQ 1024×1024 (база 512 + Real-ESRGAN ×4): **~240 с**.
+- **SD-Turbo 512×512, 4 шага: 61.7 с**, PNG 635 241 Б — визуально корректная картинка (избушка в зимнем лесу).
+- **SD-Turbo HQ 1024×1024** (база 512×512 + Real-ESRGAN ×4 + LANCZOS): **229.1 с**, PNG 1 611 416 Б — визуально проверено.
+- **SDXL-Turbo 512×768, 4 шага: 136.4 с**, PNG 852 136 Б, `npu_restarted: true`; после генерации helper: активна GPT-OSS-20B, gateway 200, NPU healthy, MemAvailable ~5.5 ГБ.
+- **Плагин `local-sd` (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; вызов через `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 за 80.6 с, файл в `~/.hermes/images/`.
+- SHA-256 обеих моделей сверены с HuggingFace API (LFS): совпадают.
+
+Исторические ориентиры (до сброса): SD-Turbo 512×512 ~37–42 с; SDXL 512×768 ~107–137 с; SD-Turbo HQ 1024×1024 ~240 с.
 - Восстановление NPU после SDXL: 8080 `/health` возвращается; gateway 8642 продолжает работать.
 
 После переустановки/перезапуска на планшете проверяйте `/sd/status`: `ready` и `models[].ready`. Если модель отсутствует — helper честно вернёт ошибку «Модель ... не найдена на планшете».
@@ -186,3 +190,4 @@ export HERMES_HOME=/data/data/com.termux/files/home/.hermes
 - Во время HQ-апскейла SD-Turbo NPU не трогается, но генерация занимает GPU/память и может замедлить систему.
 - Все временные файлы (`.base_*.png`, `.x4_*.png`) helper удаляет после ресайза.
 - Для SDXL нужно ~7 ГБ свободной RAM/swap на GPU-память: при нехватке — остановите другие тяжёлые процессы.
+- Для HQ-ресайза нужен `python-pillow` в Termux (`pkg install python-pillow`). Без него helper раньше ошибочно показывал `done` без файла; теперь (с 19.12.2026) ошибка ресайза корректно переводит задачу в `error`, а отсутствие итогового файла проверяется отдельно.

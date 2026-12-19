@@ -48,7 +48,7 @@ chromium-browser --version
 Для сборки/запуска картинок (Vulkan turnip, шейдеры):
 
 ```sh
-pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno
+pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno python-pillow
 ```
 
 > Восстановление turnip-бандла для `sd-cli` описано в [08-image-generation.md](08-image-generation.md). Для Vision/LLM NPU этого не требуется.

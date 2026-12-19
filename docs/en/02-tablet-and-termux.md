@@ -48,7 +48,7 @@ chromium-browser --version
 For building/running images (Vulkan turnip, shaders):
 
 ```sh
-pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno
+pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulkan-icd-freedreno python-pillow
 ```
 
 > Restoring the turnip bundle for `sd-cli` is described in [08-image-generation.md](08-image-generation.md). This is not required for Vision/LLM NPU.
