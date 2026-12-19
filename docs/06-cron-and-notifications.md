@@ -44,7 +44,7 @@ hermes cron create "5m" "ignored" --name reminder-backup \
 - `--deliver telegram` — в `TELEGRAM_HOME_CHANNEL`; можно `telegram:<chat_id>` или `local`.
 - Просмотр истории/результатов: `hermes cron runs <job_id>` или `sqlite3 ~/.hermes/cron/executions.db "select job_id,status,delivery_outcome,started_at,finished_at from executions order by rowid desc limit 5"` (sqlite3 может отсутствовать — используйте Python `sqlite3`).
 
-Проверенный пример — [`scripts/extra/cron_test_notify.sh`](../scripts/extra/cron_test_notify.sh). В нашем тесте no-agent задача выполнилась за <1 с, `status=completed`, `delivery_outcome=delivered`.
+Проверенный на практике no-agent пример — [`scripts/extra/health_watchdog.sh`](../scripts/extra/health_watchdog.sh) (молчит, пока всё в норме). В нашем тесте no-agent задача выполнилась за <1 с, `status=completed`, `delivery_outcome=delivered`.
 
 ## Агентская cron-задача
 

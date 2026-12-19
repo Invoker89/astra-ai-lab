@@ -21,6 +21,16 @@ ROOT=0
 if [ -n "$SU" ] && "$SU" -c id 2>/dev/null | grep -q 'uid=0'; then ROOT=1; fi
 echo "root: $ROOT ($SU)"
 
+# 1b) Link NET VPN (Shadow Link) — автоподключение после перезагрузки
+# (через UI-кнопку LinkNet: BootReceiver блокируется AutoLaunch на этом устройстве)
+if [ "$ROOT" = "1" ] && [ -x "$HOME/.hermes/scripts/shadow_auto_connect.sh" ]; then
+  if ! "$SU" -c 'ip -o addr show tun0 2>/dev/null' | grep -q tun0; then
+    echo "shadow link: подключаю Link NET..."
+    timeout 75 bash "$HOME/.hermes/scripts/shadow_auto_connect.sh"
+    echo "tun0: $("$SU" -c 'ip -o addr show tun0 2>/dev/null | head -1' | tr -d '\n' | cut -c1-120)"
+  fi
+fi
+
 # 1) Fallback: ADB daemon (TCP 5555), нужен только если root недоступен
 if [ "$ROOT" != "1" ]; then
   pgrep -f 'adb.*fork-server' >/dev/null || { setsid adb start-server </dev/null >/dev/null 2>&1 & sleep 2; }

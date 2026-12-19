@@ -100,6 +100,7 @@ pkg install -y shaderc glslang spirv-tools spirv-headers vulkan-loader mesa-vulk
    - `vision-proxy.py` (порт 8083) в фоне;
    - Hermes gateway (`hermes gateway run` с логом в `~/.hermes/logs/gateway.log`);
    - при необходимости — запуск NPU-сервера по `/data/local/tmp/npu-active.conf` (через `su -c 'sh /data/local/tmp/hex-server-generic.sh'`).
+3. **VPN после перезагрузки:** `autostart.sh` проверяет `tun0`; если туннеля нет, запускает `shadow_auto_connect.sh` — открывает Shadow Link, нажимает «Подключить» (если кнопка есть), ждёт `tun0` и ответ `302` от `api.telegram.org`. На ZTE `LinkNetBootReceiver` может блокироваться AutoLaunch, поэтому UI-фолбэк надёжнее. Пакет `io.github.ewenloy.byedpixtg` добавлен в AutoLaunch whitelist (`autoLaunch.db`, `autolaunch_cache`).
 
 Установка `service.d` (root):
 

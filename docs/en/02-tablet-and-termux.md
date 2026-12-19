@@ -100,6 +100,7 @@ Two levels are used:
    - `vision-proxy.py` (port 8083) in the background;
    - the Hermes gateway (`hermes gateway run` with logging to `~/.hermes/logs/gateway.log`);
    - if needed, the NPU server based on `/data/local/tmp/npu-active.conf` (via `su -c 'sh /data/local/tmp/hex-server-generic.sh'`).
+3. **VPN after reboot:** `autostart.sh` checks `tun0`; if the tunnel is down, it runs `shadow_auto_connect.sh` — opens Shadow Link, taps "Connect" (if the button is present), and waits for `tun0` plus a `302` from `api.telegram.org`. On ZTE, `LinkNetBootReceiver` may be blocked by AutoLaunch, so the UI fallback is more reliable. The package `io.github.ewenloy.byedpixtg` is added to the AutoLaunch whitelist (`autoLaunch.db`, `autolaunch_cache`).
 
 Installing `service.d` (root):
 

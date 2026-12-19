@@ -157,7 +157,7 @@ echo "Тест" | hermes send -t telegram
 | [`scripts/extra/chat_api.py`](../../scripts/extra/chat_api.py) | `/data/local/tmp/` | `python /data/local/tmp/chat_api.py ...` (Termux) | बिना Telegram Hermes API 8642 की जाँच |
 | [`scripts/extra/test_vision_tool.py`](../../scripts/extra/test_vision_tool.py) | `/data/local/tmp/` | Hermes venv Python | `vision_analyze` की जाँच |
 | [`scripts/extra/test_image_tool.py`](../../scripts/extra/test_image_tool.py) | `/data/local/tmp/` | Hermes venv Python | `image_generate`/local-sd plugin की जाँच |
-| [`scripts/extra/cron_test_notify.sh`](../../scripts/extra/cron_test_notify.sh) | `~/.hermes/scripts/` | cron (`--no-agent`) | no-agent notification का example |
+| [`scripts/extra/shadow_auto_connect.sh`](../../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, UI/tun0 के लिए `su`) | reboot के बाद Shadow Link VPN auto-connect |
 | [`scripts/extra/pack-vk.sh`](../../scripts/extra/pack-vk.sh) | Termux (एक बार) | `bash pack-vk.sh` | SD के लिए turnip-bundle `vk/` pack करना |
 | [`scripts/extra/run-job.sh`](../../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | admin/helper द्वारा | सिर्फ़ NPU पर experimental SD के लिए |
 

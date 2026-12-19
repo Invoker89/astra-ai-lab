@@ -157,7 +157,7 @@ echo "Тест" | hermes send -t telegram
 | [`scripts/extra/chat_api.py`](../scripts/extra/chat_api.py) | `/data/local/tmp/` | `python /data/local/tmp/chat_api.py ...` (Termux) | проверка Hermes API 8642 без Telegram |
 | [`scripts/extra/test_vision_tool.py`](../scripts/extra/test_vision_tool.py) | `/data/local/tmp/` | Hermes venv Python | проверка `vision_analyze` |
 | [`scripts/extra/test_image_tool.py`](../scripts/extra/test_image_tool.py) | `/data/local/tmp/` | Hermes venv Python | проверка `image_generate`/плагина local-sd |
-| [`scripts/extra/cron_test_notify.sh`](../scripts/extra/cron_test_notify.sh) | `~/.hermes/scripts/` | cron (`--no-agent`) | пример no-agent уведомления |
+| [`scripts/extra/shadow_auto_connect.sh`](../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, `su` для UI/tun0) | автоподключение VPN Shadow Link после перезагрузки |
 | [`scripts/extra/pack-vk.sh`](../scripts/extra/pack-vk.sh) | Termux (одноразово) | `bash pack-vk.sh` | упаковка turnip-бандла `vk/` для SD |
 | [`scripts/extra/run-job.sh`](../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | админом/helper'ом | только для экспериментального SD на NPU |
 

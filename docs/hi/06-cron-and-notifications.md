@@ -44,7 +44,7 @@ hermes cron create "5m" "ignored" --name reminder-backup \
 - `--deliver telegram` — `TELEGRAM_HOME_CHANNEL` में; `telegram:<chat_id>` या `local` भी दे सकते हैं।
 - History/results देखने के लिए: `hermes cron runs <job_id>` या `sqlite3 ~/.hermes/cron/executions.db "select job_id,status,delivery_outcome,started_at,finished_at from executions order by rowid desc limit 5"` (sqlite3 न हो तो Python `sqlite3` इस्तेमाल करें)।
 
-जाँचा हुआ उदाहरण — [`scripts/extra/cron_test_notify.sh`](../../scripts/extra/cron_test_notify.sh)। हमारे test में no-agent task <1 s में पूरी हुई, `status=completed`, `delivery_outcome=delivered`।
+व्यवहार में जाँचा हुआ no-agent उदाहरण — [`scripts/extra/health_watchdog.sh`](../../scripts/extra/health_watchdog.sh) (सब ठीक हो तो चुप रहता है)। हमारे test में no-agent task <1 s में पूरी हुई, `status=completed`, `delivery_outcome=delivered`।
 
 ## Agent वाली cron task
 

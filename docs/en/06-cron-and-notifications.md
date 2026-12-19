@@ -44,7 +44,7 @@ hermes cron create "5m" "ignored" --name reminder-backup \
 - `--deliver telegram` — to `TELEGRAM_HOME_CHANNEL`; you can also use `telegram:<chat_id>` or `local`.
 - Viewing history/results: `hermes cron runs <job_id>` or `sqlite3 ~/.hermes/cron/executions.db "select job_id,status,delivery_outcome,started_at,finished_at from executions order by rowid desc limit 5"` (sqlite3 may not be installed — use Python's `sqlite3`).
 
-A tested example is [`scripts/extra/cron_test_notify.sh`](../../scripts/extra/cron_test_notify.sh). In our test, the no-agent job completed in <1 s, `status=completed`, `delivery_outcome=delivered`.
+A battle-tested no-agent example is [`scripts/extra/health_watchdog.sh`](../../scripts/extra/health_watchdog.sh) (silent while everything is healthy). In our test, the no-agent job completed in <1 s, `status=completed`, `delivery_outcome=delivered`.
 
 ## Agentic Cron Job
 

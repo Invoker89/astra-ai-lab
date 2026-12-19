@@ -53,6 +53,12 @@ curl -sS -m 6 -o /dev/null -w '%{http_code} %{time_total}s\n' https://api.telegr
 [Telegram] Connected to Telegram (polling mode)
 ```
 
+## Reboot के बाद auto-connect
+
+- `autostart.sh` (boot के बाद `boot-runner.sh` से चलता है) `tun0` जाँचता है; tunnel न हो तो `shadow_auto_connect.sh` बुलाता है — Shadow Link खोलता है, «Подключить» button दिखे तो दबाता है, और `tun0` + `api.telegram.org` से `302` का इंतज़ार करता है।
+- साथ ही पैकेज `io.github.ewenloy.byedpixtg` ZTE AutoLaunch whitelist (`/data/system/autoLaunch.db`, `/data/system/autolaunch_cache`) में जोड़ा गया है, पर ZTE पर background `LinkNetBootReceiver` को AutoLaunch block कर सकता है — `autostart.sh` का UI fallback ज़्यादा भरोसेमंद है।
+- 19.12.2026 की cold reboot से verified: `tun0` उठा, `api.telegram.org` → `302`, और Telegram polling अपने आप ठीक हो गया (`Connected to Telegram (polling mode)`)।
+
 ## अगर Shadow Link के बिना चाहते हैं
 
 कोई भी तरीका ठीक है जो Termux से `api.telegram.org` तक स्थिर HTTPS access दे:

@@ -157,7 +157,7 @@ After any changes to `.env`/`config.yaml`/plugins, use [`restart_gateway.py`](..
 | [`scripts/extra/chat_api.py`](../../scripts/extra/chat_api.py) | `/data/local/tmp/` | `python /data/local/tmp/chat_api.py ...` (Termux) | checking the Hermes API 8642 without Telegram |
 | [`scripts/extra/test_vision_tool.py`](../../scripts/extra/test_vision_tool.py) | `/data/local/tmp/` | Hermes venv Python | checking `vision_analyze` |
 | [`scripts/extra/test_image_tool.py`](../../scripts/extra/test_image_tool.py) | `/data/local/tmp/` | Hermes venv Python | checking `image_generate`/the local-sd plugin |
-| [`scripts/extra/cron_test_notify.sh`](../../scripts/extra/cron_test_notify.sh) | `~/.hermes/scripts/` | cron (`--no-agent`) | example of a no-agent notification |
+| [`scripts/extra/shadow_auto_connect.sh`](../../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, `su` for UI/tun0) | auto-connecting the Shadow Link VPN after reboot |
 | [`scripts/extra/pack-vk.sh`](../../scripts/extra/pack-vk.sh) | Termux (one-time) | `bash pack-vk.sh` | packing the turnip bundle `vk/` for SD |
 | [`scripts/extra/run-job.sh`](../../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | by the admin/helper | only for the experimental SD on the NPU |
 

@@ -100,6 +100,7 @@ Android अनुमतियाँ:
    - बैकग्राउंड में `vision-proxy.py` (पोर्ट 8083);
    - Hermes gateway (`hermes gateway run`, लॉग `~/.hermes/logs/gateway.log` में);
    - ज़रूरत हो तो `/data/local/tmp/npu-active.conf` के आधार पर NPU-सर्वर (`su -c 'sh /data/local/tmp/hex-server-generic.sh'` के ज़रिए)।
+3. **Reboot के बाद VPN:** `autostart.sh` `tun0` जाँचता है; tunnel न हो तो `shadow_auto_connect.sh` चलाता है — Shadow Link खोलता है, «Подключить» दबाता है (अगर button दिखे), और `tun0` + `api.telegram.org` से `302` का इंतज़ार करता है। ZTE पर `LinkNetBootReceiver` को AutoLaunch block कर सकता है, इसलिए UI fallback ज़्यादा भरोसेमंद है। पैकेज `io.github.ewenloy.byedpixtg` AutoLaunch whitelist (`autoLaunch.db`, `autolaunch_cache`) में जोड़ा गया है।
 
 `service.d` की इंस्टॉलेशन (root):
 
