@@ -152,6 +152,7 @@ def main():
     ap.add_argument("--img-cfg-scale", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=-1)
     ap.add_argument("--no-upscale", action="store_true")
+    ap.add_argument("--upscaler", choices=["auto", "anime", "real", "none"], default="auto", help="апскейлер: auto (anime для restyle, real для instruct/inpaint), anime (RealESRGAN anime 6B, быстро), real (x4plus), none")
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--helper", default=HELPER)
     args = ap.parse_args()
@@ -192,6 +193,8 @@ def main():
         "upscale": not args.no_upscale,
         "seed": args.seed,
     }
+    if args.upscaler and args.upscaler != "auto":
+        body["upscaler"] = args.upscaler
     if args.negative.strip():
         body["negative_prompt"] = args.negative.strip()
     if args.steps:

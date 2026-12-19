@@ -1035,6 +1035,7 @@ NPU_JOB = NPU_DIR + "/run-job.sh"
 NPU_MODELS_DIR = NPU_DIR + "/models"
 NPU_OUT_DIR = NPU_DIR + "/out"
 SD_ESRGAN = HOME + "/.hermes/sd/RealESRGAN_x4plus.pth"
+SD_ESRGAN_ANIME = HOME + "/.hermes/sd/RealESRGAN_x4plus_anime_6B.pth"
 SD_ESRGAN_TILE = 128
 SD_EDIT_MODELS = {
     "instruct": {
@@ -1052,7 +1053,7 @@ SD_EDIT_MODELS = {
     "img2img": {
         "name": "SDXL-Turbo img2img",
         "file": HOME + "/.hermes/sd/sdxl_turbo_fp16.safetensors",
-        "kind": "img2img", "lo": 320, "hi": 832, "area": 512.0 * 768.0,
+        "kind": "img2img", "lo": 320, "hi": 960, "area": 448.0 * 960.0,
         "steps": 4, "cfg": 1.0, "strength": 0.55, "stops_npu": True, "steps_max": 12,
     },
     "img2img-fast": {
@@ -1624,7 +1625,7 @@ def _edit_build_mask(src_path, work_size, mask_spec):
 
 
 def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upscale, mask_spec, steps, seed,
-                 strength, cfg_scale, img_cfg_scale):
+                 strength, cfg_scale, img_cfg_scale, up_model=None):
     m = SD_EDIT_MODELS.get(model_id) or SD_EDIT_MODELS["instruct"]
     os.makedirs(IMG_DIR, exist_ok=True)
     os.makedirs(LOG_DIR, exist_ok=True)
@@ -1735,7 +1736,7 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
             err = _sd_log_error(log_path, rc)
         if ok and do_upscale:
             _img_upd(percent=93, message="Апскейл Real-ESRGAN ×4 → %d×%d…" % (final_w, final_h))
-            up_cmd = [SD_BIN, "-M", "upscale", "--upscale-model", SD_ESRGAN,
+            up_cmd = [SD_BIN, "-M", "upscale", "--upscale-model", up_model or SD_ESRGAN,
                       "--upscale-tile-size", str(SD_ESRGAN_TILE), "-i", base_out, "-o", x4_out]
             with open(up_log, "wb") as ulf:
                 up_rc = subprocess.call(up_cmd, stdout=ulf, stderr=subprocess.STDOUT, cwd=IMG_DIR, env=sd_env)
@@ -1871,8 +1872,22 @@ def start_edit_job(body):
     if isinstance(do_upscale, str):
         do_upscale = do_upscale.strip().lower() not in ("0", "false", "no", "off")
     do_upscale = bool(do_upscale)
-    if do_upscale and not os.path.isfile(SD_ESRGAN):
-        raise RuntimeError("Апскейлер Real-ESRGAN не найден")
+    upscaler = str(body.get("upscaler") or "auto").strip().lower()
+    if upscaler in ("", "auto"):
+        upscaler = "anime" if kind == "img2img" else "real"
+    if upscaler in ("none", "off", "no", "0"):
+        do_upscale = False
+        up_model = ""
+    elif upscaler in ("anime", "anime6b", "anime_6b"):
+        upscaler = "anime"
+        up_model = SD_ESRGAN_ANIME
+    elif upscaler in ("real", "x4plus", "general"):
+        upscaler = "real"
+        up_model = SD_ESRGAN
+    else:
+        raise ValueError("неизвестный upscaler: " + upscaler)
+    if do_upscale and not os.path.isfile(up_model):
+        raise RuntimeError("Апскейлер %s не найден на планшете" % upscaler)
     with IMG_LOCK:
         if IMG_JOB.get("stage") == "generating":
             raise RuntimeError("Уже идёт генерация/редактирование")
@@ -1889,11 +1904,11 @@ def start_edit_job(body):
                         "updated_at": time.time(), "seconds": 0, "width": ow, "height": oh,
                         "steps": steps, "seed": seed, "model": model_id, "model_name": m["name"],
                         "npu_restarted": None, "base_width": ow, "base_height": oh,
-                        "upscale": 2 if do_upscale else 1, "mode": "edit"})
+                        "upscale": 2 if do_upscale else 1, "upscaler": upscaler, "mode": "edit"})
         snap = copy.deepcopy(IMG_JOB)
     threading.Thread(target=run_edit_job,
                      args=(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upscale, mask_spec,
-                           steps, seed, strength, cfg_scale, img_cfg_scale),
+                           steps, seed, strength, cfg_scale, img_cfg_scale, up_model),
                      daemon=True).start()
     return snap
 

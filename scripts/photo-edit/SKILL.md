@@ -59,14 +59,15 @@ description: "Редактирование присланного фото: уб
 
 ```sh
 /data/data/com.termux/files/usr/bin/python /data/data/com.termux/files/home/.hermes/skills/photo-edit/sd_edit.py \
-  --mode restyle --strength 0.55 --image /путь/к/фото.jpg \
-  --prompt "watercolor painting of the same scene, soft colors, detailed"
+  --mode restyle --strength 0.5 --image /путь/к/фото.jpg \
+  --prompt "Studio Ghibli style anime illustration: a young man with short dark hair, round face, thick eyebrows, calm expression, wearing a black winter puffer jacket, standing in front of a gas station sign on a snowy city street at night, falling snow, detailed anime face, expressive eyes, clean line art, soft colors"
 ```
 
-- `--mode restyle` — SDXL-Turbo img2img (качественнее, ~2–3 мин); `--mode restyle-fast` — SD-Turbo (быстрее ~1–1.5 мин, слабее следует промпту).
-- `--mode regenerate` — то же, но strength по умолчанию 0.72 (сильнее пересобирает сцену, сохраняя композицию).
-- `--strength`: 0.35–0.45 — лёгкая стилизация/смена сезона; 0.5–0.65 — стиль/атмосфера/перерисовка (по умолчанию 0.55); 0.7–0.85 — сильная перегенерация (лицо/детали могут сильно измениться).
-- Промпт — на английском, описывай **что должно получиться** («anime style illustration of the same scene», «winter street with snow, cinematic photo», «cyberpunk neon city, the same man with a shovel»). Композиция исходного фото сохраняется, но детали меняются.
+- **В промпте обязательно опиши самого человека/персонажа и одежду** (цвет и длина волос, форма лица, брови, выражение, куртка и т.п. — возьми из vision-описания фото) + сцену + желаемый стиль + «detailed anime face, expressive eyes, clean line art». Не пиши только стиль («Miyazaki style, pastel, dreamy») — иначе SDXL-Turbo потеряет лицо и нарисует случайного аниме-человека.
+- «Миядзаки / Studio Ghibli» формулируй как `Studio Ghibli style anime illustration, hand-drawn, soft watercolor background, gentle colors, detailed expressive face` и всё равно с описанием внешности.
+- `--upscaler auto` (по умолчанию): для restyle — RealESRGAN anime 6B (быстрый ~75 с, чёткие аниме-линии), для instruct/inpaint — RealESRGAN x4plus. Можно явно `--upscaler anime|real|none`.
+- Время restyle ≈ 3–4.5 мин (генерация ~1.5–2 мин на 448×960 + аниме-апскейл ~1.5 мин); `--mode restyle-fast` (SD-Turbo) быстрее, но слабее следует промпту и хуже рисует лицо; `--mode regenerate` — strength 0.72 (сильно меняет лицо).
+- `--strength`: 0.4–0.45 — мягкая стилизация (лицо сохраняется лучше); 0.5–0.6 — аниме/живопись (лицо перерисовывается, черты меняются); 0.7–0.85 — сильная перегенерация.
 - Если просят одновременно убрать конкретный объект и перерисовать стиль — можно сначала `restyle`, затем при необходимости inpaint; или наоборот.
 
 ## Советы
@@ -75,7 +76,7 @@ description: "Редактирование присланного фото: уб
 - Для удаления объекта: `--prompt "clean asphalt street, natural background, no shovel"` и `--negative "shovel, tool, pole, extra objects"`.
 - Для замены: `--prompt "a bicycle leaning against the wall"`.
 - Для лица: короткая инструкция `make the person smile gently, happy facial expression, natural photo`; InstructPix2Pix может слегка менять черты лица, особенно при широкой улыбке — если результат плохой, честно скажи пользователю.
-- Время: instruct ≈ 3–4.5 мин, inpaint ≈ 3–4 мин (модели SD1.5 на Adreno + Real-ESRGAN). По умолчанию результат апскейлится до исходного размера фото (до 2048 px).
+- Время: instruct ≈ 3–4.5 мин, inpaint ≈ 3.5–5 мин (SD1.5 + RealESRGAN x4plus), restyle ≈ 3–4.5 мин (SDXL-Turbo + RealESRGAN anime 6B). По умолчанию результат апскейлится до исходного размера фото (до 2048 px).
 
 ## Ответ пользователю
 
