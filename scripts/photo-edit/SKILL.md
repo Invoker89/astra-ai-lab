@@ -15,13 +15,17 @@ description: "Редактирование присланного фото: уб
 
 ## Как найти фото
 
-1. В сообщении пользователя с фото Hermes пишет путь: `[User sent an image: /data/data/com.termux/files/home/.hermes/cache/images/img_....jpg]` — бери этот путь.
+1. В сообщении пользователя с фото Hermes показывает описание и путь вида:
+   `[The user sent an image~ Here's what I can see ...]` + `... image_url: /data/data/com.termux/files/home/.hermes/cache/documents/native-inputs/<hash>/img_<id>.jpg`
+   (или `[User sent an image: /data/data/com.termux/files/home/.hermes/cache/images/img_<id>.jpg]`) — **бери этот путь** (подходят оба варианта, helper разрешает `cache/images`, `cache/documents`, `images`).
 2. Если путь не виден, скрипт сам возьмёт самый свежий файл из `~/.hermes/cache/images/` (не передавай `--image` или передай `--image latest`).
 
 ## Команда
 
 Полный путь к Python: `/data/data/com.termux/files/usr/bin/python`.
 Скрипт: `/data/data/com.termux/files/home/.hermes/skills/photo-edit/sd_edit.py`.
+
+**Важно:** при запуске через `terminal` обязательно передавай `timeout: 600` (скрипт идёт 3–5 мин; дефолтные 180 с оборвут вызов, хотя процесс продолжит работать в фоне — тогда повторный запуск создаст дубль). Если скрипт уже идёт, helper вернёт ошибку «Уже идёт генерация/редактирование».
 
 ### 1. Текстовая правка (без маски): улыбка, выражение лица, одежда, мелкие изменения
 

@@ -1052,13 +1052,13 @@ SD_EDIT_MODELS = {
     "img2img": {
         "name": "SDXL-Turbo img2img",
         "file": HOME + "/.hermes/sd/sdxl_turbo_fp16.safetensors",
-        "kind": "img2img", "lo": 384, "hi": 768, "area": 512.0 * 768.0,
+        "kind": "img2img", "lo": 320, "hi": 832, "area": 512.0 * 768.0,
         "steps": 4, "cfg": 1.0, "strength": 0.55, "stops_npu": True, "steps_max": 12,
     },
     "img2img-fast": {
         "name": "SD-Turbo img2img",
         "file": HOME + "/.hermes/sd/sd_turbo.safetensors",
-        "kind": "img2img", "lo": 320, "hi": 640, "area": 512.0 * 576.0,
+        "kind": "img2img", "lo": 256, "hi": 768, "area": 512.0 * 576.0,
         "steps": 4, "cfg": 1.0, "strength": 0.6, "stops_npu": False, "steps_max": 12,
     },
 }
