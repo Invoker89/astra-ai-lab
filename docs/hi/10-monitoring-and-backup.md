@@ -118,3 +118,10 @@ PC से `adb exec-out su -c 'tar ...' > backup.tar.gz` से ले सकत
 ### Cron से automatic backup (वैकल्पिक)
 
 Hermes में no-agent task उदाहरण के लिए रोज़ एक बार configs को `~/storage/downloads/` में रख सकती है; या Termux में schedule पर simple shell script। Secrets वाले archives बिना encryption के public chats/clouds में न भेजें।
+
+### हमारा चालू ऑटो-बैकअप (tablet + PC + OneDrive)
+
+- **Tablet:** cron `daily-backup` (`id af38376cd2d6`) रोज़ **09:05 MSK** पर `~/.hermes/scripts/daily_backup.sh` चलाता है। शुरू में यह तुरंत Telegram पर «🗄️ Автобэкап Hermes: начал формирование бэкапа (DD.MM HH:MM)» भेजता है, फिर `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` बनाता है (mode 600; scripts, skills, plugins, `config.yaml`, `.env`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `api_server_key.txt`, `npu-active.conf`, `SOUL.md`; models/logs/images के बिना), आख़िरी 7 archives रखता है। सफल होने पर चुप; fail पर Telegram और `~/.hermes/logs/backup.log` में लिखता है।
+- **PC:** [`scripts/extra/backup_pull.py`](../../scripts/extra/backup_pull.py) ADB से tablet की नई archives `backup-20261217-post-root/tablet-autobackups/` (OneDrive folder) में खींचता है और आख़िरी archive की जाँच करता है (`tarfile`; `config.yaml`, `.env`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md` और non-zero data size)। tablet connected न हो तो चुपचाप code 0 से बाहर आ जाता है।
+- Windows Task Scheduler में task **`AstraAILabPullBackups`** रोज़ **10:00** पर (tablet backup के बाद) `backup_pull.py --dest ".../backup-20261217-post-root/tablet-autobackups"` चलाता है। हाथ से: `python scripts/extra/backup_pull.py --dest "<folder>"`.
+- 19.12.2026 को जाँचा: 2 archives खींचे गए, आख़िरी (`hermes-cfg-20261219-163901.tar.gz`) verification पास — 453 members, ~3.58 MB uncompressed, सभी ज़रूरी files मौजूद।

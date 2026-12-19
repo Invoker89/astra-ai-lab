@@ -118,3 +118,10 @@ From a PC you can run `adb exec-out su -c 'tar ...' > backup.tar.gz` or copy via
 ### Automatic Backup via cron (Optional)
 
 A Hermes no-agent job can, for example, put the configs into `~/storage/downloads/` once a day; or use a simple scheduled shell script in Termux. Do not send archives containing secrets to public chats/clouds without encryption.
+
+### Our Production Auto-Backup (tablet + PC + OneDrive)
+
+- **Tablet:** cron `daily-backup` (`id af38376cd2d6`) runs `~/.hermes/scripts/daily_backup.sh` daily at **09:05 MSK**. At the start it immediately sends a Telegram message "🗄️ Автобэкап Hermes: начал формирование бэкапа (DD.MM HH:MM)", then creates `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (mode 600; scripts, skills, plugins, `config.yaml`, `.env`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `api_server_key.txt`, `npu-active.conf`, `SOUL.md`; without models/logs/images), keeping the last 7 archives. Silent after success; on failure it reports to Telegram and `~/.hermes/logs/backup.log`.
+- **PC:** [`scripts/extra/backup_pull.py`](../../scripts/extra/backup_pull.py) pulls fresh archives from the tablet over ADB into `backup-20261217-post-root/tablet-autobackups/` (a OneDrive folder) and verifies the latest archive (`tarfile`; checks `config.yaml`, `.env`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md` and non-zero data size). If no tablet is connected, it exits quietly with code 0.
+- A Windows Task Scheduler task **`AstraAILabPullBackups`** runs daily at **10:00** (after the tablet backup) with `backup_pull.py --dest ".../backup-20261217-post-root/tablet-autobackups"`. Manual run: `python scripts/extra/backup_pull.py --dest "<folder>"`.
+- Verified 2026-12-19: 2 archives pulled, the latest one (`hermes-cfg-20261219-163901.tar.gz`) passed verification — 453 members, ~3.58 MB uncompressed, all required files present.

@@ -103,6 +103,12 @@
 - Telegram-бот работает через long polling; для ответа GPT-OSS-20B на агенте может требоваться 1.5–4 минуты (модель медленная на агенте, зато «умнее» и стабильнее 14B abliterated).
 - **Не используйте «Универсал 14B» (huihui-ai Qwen3-14B-abliterated) для агента/Telegram** — модель плохо вызывает инструменты. Только простой чат.
 
+## Примеры
+
+| Лиса в осенних листьях (SD-Turbo HQ 1024×768, Telegram) | Избушка в зимнем лесу (SD-Turbo HQ 1024×1024) |
+|---|---|
+| ![Лиса в осенних листьях](docs/examples/fox-autumn.jpg) | ![Избушка в зимнем лесу](docs/examples/cabin-hq.jpg) |
+
 ## Лицензия
 
 MIT (см. [LICENSE](LICENSE)). Сторонние компоненты (Hermes Agent, llama.cpp, stable-diffusion.cpp, Qwen3-VL, SD-Turbo, SDXL-Turbo, Real-ESRGAN, Shadow Link и др.) распространяются под своими лицензиями; веса моделей в репозиторий не входят.

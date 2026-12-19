@@ -148,7 +148,8 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
                 "Локальная модель %s не готова: проверьте файлы в ~/.hermes/sd и npu-helper." % model_id,
                 "provider_unavailable",
             )
-        want_upscale = bool(kwargs.get("upscale"))
+        up_kw = kwargs.get("upscale")
+        want_upscale = bool(up_kw) or (aspect == "portrait" and up_kw is not False)
         sizes = _HQ_SIZES[model_id] if want_upscale else _SIZES[model_id]
         width, height = sizes[aspect]
         body = {

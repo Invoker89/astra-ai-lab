@@ -103,6 +103,12 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - Telegram-बॉट long polling पर काम करता है; एजेंट पर GPT-OSS-20B का जवाब देने में 1.5–4 मिनट लग सकते हैं (एजेंट पर मॉडल धीमा है, पर 14B abliterated से «समझदार» और ज़्यादा स्थिर है)।
 - **«Универсал 14B» (huihui-ai Qwen3-14B-abliterated) को एजेंट/Telegram के लिए इस्तेमाल न करें** — यह मॉडल टूल्स ठीक से कॉल नहीं करता। सिर्फ़ साधारण चैट के लिए।
 
+## उदाहरण
+
+| पतझड़ की पत्तियों में लोमड़ी (SD-Turbo HQ 1024×768, Telegram) | सर्दियों के जंगल में झोपड़ी (SD-Turbo HQ 1024×1024) |
+|---|---|
+| ![पतझड़ की पत्तियों में लोमड़ी](docs/examples/fox-autumn.jpg) | ![सर्दियों के जंगल में झोपड़ी](docs/examples/cabin-hq.jpg) |
+
 ## लाइसेंस
 
 MIT (देखें [LICENSE](LICENSE))। थर्ड-पार्टी कंपोनेंट (Hermes Agent, llama.cpp, stable-diffusion.cpp, Qwen3-VL, SD-Turbo, SDXL-Turbo, Real-ESRGAN, Shadow Link आदि) अपने-अपने लाइसेंस के तहत आते हैं; मॉडल वेट्स रिपॉज़िटरी का हिस्सा नहीं हैं।

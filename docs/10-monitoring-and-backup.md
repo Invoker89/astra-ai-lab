@@ -118,3 +118,10 @@ tar czf ~/storage/downloads/hermes-cfg-$(date +%Y%m%d-%H%M).tar.gz \
 ### Автоматический бэкап по cron (по желанию)
 
 No-agent задача в Hermes может, например, раз в сутки складывать конфиги в `~/storage/downloads/`; либо простой shell-скрипт в Termux по расписанию. Не отправляйте архивы с секретами в публичные чаты/облака без шифрования.
+
+### Наш рабочий автобэкап (планшет + ПК + OneDrive)
+
+- **Планшет:** cron `daily-backup` (`id af38376cd2d6`) ежедневно в **09:05 МСК** запускает `~/.hermes/scripts/daily_backup.sh`. В начале скрипт сразу отправляет в Telegram «🗄️ Автобэкап Hermes: начал формирование бэкапа (ДД.ММ ЧЧ:ММ)», затем создаёт `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (chmod 600; scripts, skills, plugins, `config.yaml`, `.env`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `api_server_key.txt`, `npu-active.conf`, `SOUL.md`; без моделей/логов/картинок), хранит последние 7 архивов. После успеха молчит; при ошибке пишет в Telegram и `~/.hermes/logs/backup.log`.
+- **ПК:** [`scripts/extra/backup_pull.py`](../scripts/extra/backup_pull.py) забирает свежие архивы с планшета по ADB в `backup-20261217-post-root/tablet-autobackups/` (папка OneDrive) и проверяет целостность последнего архива (`tarfile`, наличие `config.yaml`, `.env`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md`, ненулевой размер). Если планшет не подключён — тихо выходит с кодом 0.
+- На ПК создана задача планировщика Windows **`AstraAILabPullBackups`** — ежедневно в **10:00** (после бэкапа на планшете) запускает `backup_pull.py --dest ".../backup-20261217-post-root/tablet-autobackups"`. Запуск вручную: `python scripts/extra/backup_pull.py --dest "<папка>"`.
+- Проверено 19.12.2026: скачаны 2 архива, последний (`hermes-cfg-20261219-163901.tar.gz`) прошёл проверку — 453 элемента, ~3.58 МБ распакованных данных, все обязательные файлы на месте.

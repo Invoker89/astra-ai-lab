@@ -103,6 +103,12 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - The Telegram bot works via long polling; a GPT-OSS-20B reply in the agent may take 1.5–4 minutes (the model is slow in the agent, but "smarter" and more stable than 14B abliterated).
 - **Do not use "Universal 14B" (huihui-ai Qwen3-14B-abliterated) for the agent/Telegram** — the model is poor at calling tools. For simple chat only.
 
+## Examples
+
+| Fox in autumn leaves (SD-Turbo HQ 1024×768, Telegram) | Cabin in a winter forest (SD-Turbo HQ 1024×1024) |
+|---|---|
+| ![Fox in autumn leaves](docs/examples/fox-autumn.jpg) | ![Cabin in a winter forest](docs/examples/cabin-hq.jpg) |
+
 ## License
 
 MIT (see [LICENSE](LICENSE)). Third-party components (Hermes Agent, llama.cpp, stable-diffusion.cpp, Qwen3-VL, SD-Turbo, SDXL-Turbo, Real-ESRGAN, Shadow Link, etc.) are distributed under their own licenses; model weights are not included in the repository.
