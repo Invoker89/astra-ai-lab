@@ -8,7 +8,9 @@ cd "$D" || exit 1
 export LD_LIBRARY_PATH="$D/lib"
 export ADSP_LIBRARY_PATH="$D/lib"
 export GGML_HEXAGON_HOSTBUF=0
-export GGML_HEXAGON_POWER_MODE=balanced
+# performance: ~+25% decode и ~+15% prefill против balanced (замер 20.12.2026).
+# Для экономии батареи/меньшего нагрева верните balanced или power_saver.
+export GGML_HEXAGON_POWER_MODE=performance
 export GGML_HEXAGON_DEVICES="HTP0:0,HTP0:1,HTP0:2,HTP0:3"
 
 MODEL=""; CTX=65536; ALIAS="npu-model"; EXTRA_ARGS=""

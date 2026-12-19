@@ -13,8 +13,12 @@
 - 14B को agent/Telegram tasks के लिए इस्तेमाल न करें; सिर्फ़ साधारण chat के लिए।
 
 **Bot/agent के जवाब बहुत धीमे (1.5–4 मिनट)।**
-- यह बड़े system prompt/tools वाले agent पर GPT-OSS-20B की खासियत है। `gateway.log` में `response ready: ... time=... api_calls=...` lines जाँचें।
-- तेज़ जवाबों के लिए «Быстрый универсал» (Qwen3-30B-A3B Q2_K) slot आज़मा सकते हैं, पर tests में «बुद्धि» कम और RAM भी कम; GPT-OSS मुख्य रखा गया है।
+- यह GPT-OSS-20B agent की खासियत है: ज़्यादातर समय छिपे reasoning tokens और generation में जाता है (NPU prefill 150–400 tok/s, decode 6–11 tok/s)। `gateway.log` में `response ready: ... time=... api_calls=...` और `/data/local/tmp/hexserver.log` में `prompt eval time`/`eval time` जाँचें।
+- **तेज़ी (20.12.2026 को मापी गई):**
+  - `~/.hermes/config.yaml` में `agent.reasoning_effort: low` (`hermes config set agent.reasoning_effort low`, फिर gateway restart): «Ответь одним словом: ок» पर model 336 के बजाय 17–38 tokens बनाता है; tool-call test 75.7 से 41.0 s (balanced) हो गया, tool-calling correctness बनी रही। medium पर वापस: `hermes config unset agent.reasoning_effort` + gateway restart। अगर जटिल tool-call quality गिरे तो `medium` करें या `low` सिर्फ़ साधारण chat के लिए रखें।
+  - `/data/local/tmp/hex-server-generic.sh` में `GGML_HEXAGON_POWER_MODE=performance` (`balanced` के बजाय) + NPU server restart: decode 10.9 tok/s बनाम 6–8, prefill 409 बनाम 357 tok/s, warm API reply 2 s (restart के बाद पहला request ठंडे 8853-token prefill के लिए ~20–25 s), warm tool-call test 5.7 s। test के बाद battery 31.3 °C, thermal zone ~42.8 °C — गर्मी पर नज़र रखें; battery बचाने के लिए `balanced`/`power_saver` पर लौटें।
+  - gateway/llama-server restart के बाद पहला request हमेशा धीमा होता है (ठंडा KV cache); उसी/मिलते-जुलते context में अगले requests तेज़ होते हैं।
+- विकल्प: «Быстрый универсал» (Qwen3-30B-A3B Q2_K) slot, पर tests में «बुद्धि» कम और RAM भी कम; GPT-OSS मुख्य रखा गया है।
 - एक साथ भारी tasks (SDXL, कई agent cron) न चलाएँ — NPU एक ही है।
 
 **`switch` के बाद gateway अस्थायी रूप से unavailable / Telegram 1–2 मिनट जवाब नहीं देता।**

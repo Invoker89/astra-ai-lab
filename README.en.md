@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | **English** | [हिन्दी](README.hi.md)
 
-**Version: v1.0.1** (2026-12-20) · [Changelog](CHANGELOG.md)
+**Version: v1.0.2** (2026-12-20) · [Changelog](CHANGELOG.md)
 
 Local AI lab on an Android tablet: **Termux + Hermes Agent + local LLMs on Hexagon NPU + Telegram bot + Vision + image generation + cron/notifications**.
 
@@ -106,7 +106,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - The NPU part targets **Hexagon HTP v79 (Snapdragon 8 Elite)** and `llama.cpp` build b12977; on other SoCs the NPU paths/`libggml-htp-v79.so` may not work (CPU/GPU would remain, but this has not been tested).
 - Image generation is verified on the Adreno 830 via **Vulkan turnip**; direct 1024×1024 is unstable (use ≤768 and Real-ESRGAN upscaling).
 - Vision on the 2B model answers simple questions about an image; with a heavy main LLM (GPT-OSS-20B/Qwen3-30B), the main model is stopped for the duration of a Vision request and then restored.
-- The Telegram bot works via long polling; a GPT-OSS-20B reply in the agent may take 1.5–4 minutes (the model is slow in the agent, but "smarter" and more stable than 14B abliterated). Disabling bundled skills and pruning test sessions reduce the system prompt (see `hermes prompt-size --platform telegram`) but do not change the model's own speed.
+- The Telegram bot works via long polling; a GPT-OSS-20B reply in the agent may take 1.5–4 minutes (the model is slow in the agent, but "smarter" and more stable than 14B abliterated). Disabling bundled skills and pruning test sessions reduce the system prompt (see `hermes prompt-size --platform telegram`) but do not change the model's own speed. Since 2026-12-20, `agent.reasoning_effort: low` and `GGML_HEXAGON_POWER_MODE=performance` are enabled: a warm "ок" reply takes 2.0 s and the tool-call test 5.7 s (baseline 33 and 75.7 s), but the first request after a gateway/llama-server restart takes ~25 s (cold prefill of 8853 tokens), and complex multi-step tasks may still take minutes. Details and rollback — [docs/11](docs/en/11-troubleshooting.md).
 - **Do not use "Universal 14B" (huihui-ai Qwen3-14B-abliterated) for the agent/Telegram** — the model is poor at calling tools. For simple chat only.
 - **Backups without secrets:** the daily Hermes auto-backup intentionally excludes `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`; keep them separately (password manager or encrypted archive). Old archives that contained secrets were deleted.
 - **Telegram while the VPN is down:** while `tun0`/VPN is unavailable the tablet cannot deliver messages to Telegram — the outage is logged in `vpn_keeper.log` and the PC monitor log `watch_tunnel.py`, and the recovery notice arrives once the tunnel is back. The persistent PC monitor requires the PC to be on and the tablet connected via ADB.

@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.2] — 2026-12-20
+
+Speed tuning for Hermes/GPT-OSS-20B (measured A/B on the tablet).
+
+### Changed
+- `agent.reasoning_effort: low` added to `~/.hermes/config.yaml` (example in `configs/config.example.yaml`): hidden reasoning tokens on a simple "ок" reply dropped from 336 to 17–38; the `echo tool_ok_123` gateway tool-call test (correct answer) improved from **75.7 s → 41.0 s** on `balanced`. Revert: `hermes config unset agent.reasoning_effort` + gateway restart. Trade-off: complex multi-step tool tasks may reason less; raise to `medium` if quality drops.
+- `scripts/hex-server-generic.sh`: `GGML_HEXAGON_POWER_MODE=balanced` → `performance` on the device launcher. Measured on the same GPT-OSS-20B: decode **10.9 tok/s vs 6–8**, cold prefill **409 vs 357 tok/s**, battery 31.3 °C and thermal zone ~42.8 °C after a short test run. Revert to `balanced`/`power_saver` for lower heat/battery use (restart NPU server after editing `/data/local/tmp/hex-server-generic.sh`).
+- Warm API timings after both changes: `ок` 2.0 s warm (25.3 s cold first request after restart due to prefill of 8853 prompt tokens); tool-call test 5.7 s warm (41.0 s on `balanced` + `low`, 75.7 s baseline `medium` + `balanced`). The first request after a gateway/llama-server restart is always slower because the KV cache is cold.
+- Docs RU/EN/HI: troubleshooting section on slow replies now documents both knobs, measured numbers and rollbacks; README known limitations updated.
+
 ## [v1.0.1] — 2026-12-20
 
 Improvement release after the stable v1.0.0 photo-generation stack was restored (experimental photo-editing code was rolled back and is not part of the repo).

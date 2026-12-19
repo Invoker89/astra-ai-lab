@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | [English](README.en.md) | **हिन्दी**
 
-**संस्करण: v1.0.1** (20.12.2026) · [Changelog](CHANGELOG.md)
+**संस्करण: v1.0.2** (20.12.2026) · [Changelog](CHANGELOG.md)
 
 Android टैबलेट पर एक लोकल AI-लैब: **Termux + Hermes Agent + Hexagon NPU पर लोकल LLM + Telegram-बॉट + Vision + इमेज जनरेशन + cron/नोटिफिकेशन**।
 
@@ -106,7 +106,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - NPU वाला हिस्सा **Hexagon HTP v79 (Snapdragon 8 Elite)** और `llama.cpp` b12977 बिल्ड के लिए बना है; दूसरे SoC पर NPU/`libggml-htp-v79.so` वाले रास्ते काम न करें (CPU/GPU रह जाएगा, पर उसे जाँचा नहीं गया है)।
 - इमेज जनरेशन Adreno 830 पर **Vulkan turnip** के ज़रिए जाँची गई है; सीधा 1024×1024 अस्थिर है (≤768 इस्तेमाल करें और Real-ESRGAN से अपस्केल करें)।
 - Vision 2B मॉडल पर तस्वीर से जुड़े सरल सवालों का जवाब देता है; जब मुख्य LLM भारी हो (GPT-OSS-20B/Qwen3-30B), तो Vision-रिक्वेस्ट के दौरान मुख्य मॉडल रुकता है और फिर लौट आता है।
-- Telegram-बॉट long polling पर काम करता है; एजेंट पर GPT-OSS-20B का जवाब देने में 1.5–4 मिनट लग सकते हैं (एजेंट पर मॉडल धीमा है, पर 14B abliterated से «समझदार» और ज़्यादा स्थिर है)। bundled स्किल्स बंद करने और टेस्ट सेशन साफ़ करने से सिस्टम प्रॉम्प्ट छोटा होता है (`hermes prompt-size --platform telegram` देखें), पर मॉडल की अपनी रफ़्तार नहीं बदलती।
+- Telegram-बॉट long polling पर काम करता है; एजेंट पर GPT-OSS-20B का जवाब देने में 1.5–4 मिनट लग सकते हैं (एजेंट पर मॉडल धीमा है, पर 14B abliterated से «समझदार» और ज़्यादा स्थिर है)। bundled स्किल्स बंद करने और टेस्ट सेशन साफ़ करने से सिस्टम प्रॉम्प्ट छोटा होता है (`hermes prompt-size --platform telegram` देखें), पर मॉडल की अपनी रफ़्तार नहीं बदलती। 20.12 से `agent.reasoning_effort: low` और `GGML_HEXAGON_POWER_MODE=performance` चालू हैं: गर्म «ок» जवाब 2.0 s, tool-call test 5.7 s (बेसलाइन 33 और 75.7 s), पर gateway/llama-server restart के बाद पहला request ~25 s लेता है (8853 tokens का ठंडा prefill), और जटिल multi-step tasks अब भी मिनटों ले सकते हैं। विवरण और वापसी — [docs/11](docs/hi/11-troubleshooting.md)।
 - **«Универсал 14B» (huihui-ai Qwen3-14B-abliterated) को एजेंट/Telegram के लिए इस्तेमाल न करें** — यह मॉडल टूल्स ठीक से कॉल नहीं करता। सिर्फ़ साधारण चैट के लिए।
 - **बिना सीक्रेट वाले बैकअप:** रोज़ का Hermes ऑटो-बैकअप जानबूझकर `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt` शामिल नहीं करता; इन्हें अलग रखें (password manager या encrypted archive)। सीक्रेट वाले पुराने archives हटा दिए गए हैं।
 - **VPN बंद होने पर Telegram:** जब तक `tun0`/VPN काम नहीं करता, टैबलेट Telegram पर message नहीं भेज सकता — outage `vpn_keeper.log` और PC monitor log `watch_tunnel.py` में दर्ज होता है, और recovery सूचना tunnel लौटने पर आती है। लगातार चलने वाले PC monitor के लिए PC चालू और टैबलेट ADB से जुड़ा होना ज़रूरी है।

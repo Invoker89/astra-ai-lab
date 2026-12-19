@@ -13,8 +13,12 @@
 - Do not use 14B for agentic/Telegram tasks; only for simple chat.
 
 **Bot/agent replies are very slow (1.5–4 minutes).**
-- This is a characteristic of GPT-OSS-20B running as an agent with a large system prompt/tools. Check `gateway.log` for lines like `response ready: ... time=... api_calls=...`.
-- For faster replies, you can try the "Fast Universal" slot (Qwen3-30B-A3B Q2_K), but tests show lower "intelligence" and less RAM headroom; GPT-OSS remains the primary model.
+- This is a GPT-OSS-20B agent characteristic: most of the time is hidden reasoning tokens and generation (NPU prefill 150–400 tok/s, decode 6–11 tok/s). Check `gateway.log` for `response ready: ... time=... api_calls=...` and `prompt eval time`/`eval time` in `/data/local/tmp/hexserver.log`.
+- **Speedups (measured 2026-12-20):**
+  - `agent.reasoning_effort: low` in `~/.hermes/config.yaml` (`hermes config set agent.reasoning_effort low`, then restart the gateway): for "Ответь одним словом: ок" the model generates 17–38 tokens instead of 336; the tool-call test dropped from 75.7 to 41.0 s (balanced), and tool-calling correctness was preserved. Revert to medium: `hermes config unset agent.reasoning_effort` + restart gateway. If complex tool-call quality degrades, raise to `medium` or use `low` only for simple chat.
+  - `GGML_HEXAGON_POWER_MODE=performance` in `/data/local/tmp/hex-server-generic.sh` (instead of `balanced`) + restart the NPU server: decode 10.9 tok/s vs 6–8, prefill 409 vs 357 tok/s, warm API reply 2 s (the first request after restart takes ~20–25 s for a cold prefill of 8853 tokens), warm tool-call test 5.7 s. Battery after the test 31.3 °C, thermal zone ~42.8 °C — watch the heat; revert to `balanced`/`power_saver` to save battery.
+  - The first request after a gateway/llama-server restart is always slower (cold KV cache); subsequent ones in the same/similar context are faster.
+- Fallback option: the "Fast Universal" slot (Qwen3-30B-A3B Q2_K), but tests show lower "intelligence" and less RAM headroom; GPT-OSS remains the primary model.
 - Do not run heavy tasks simultaneously (SDXL, multiple agentic cron jobs) — there is only one NPU.
 
 **After `switch`, the gateway is temporarily unavailable / Telegram does not respond for 1–2 minutes.**

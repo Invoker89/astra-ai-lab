@@ -11,6 +11,13 @@ model:
   base_url: http://127.0.0.1:8080/v1
   default: gpt-oss-20b-mxfp4
 
+# Скорость: уровень «размышлений» GPT-OSS (none/minimal/low/medium/high; по умолчанию medium).
+# low убирает сотни скрытых reasoning-токенов на простой ответ (замер 20.12.2026: 336→17 токенов
+# на «ок»; tool-call тест 75.7→41.0 с на balanced и 5.7 с тёплый на power=performance).
+# Откат: hermes config unset agent.reasoning_effort + перезапуск gateway.
+agent:
+  reasoning_effort: low
+
 platforms:
   api_server:
     enabled: true
