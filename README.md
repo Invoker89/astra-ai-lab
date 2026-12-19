@@ -2,6 +2,8 @@
 
 🌐 **Русский** | [English](README.en.md) | [हिन्दी](README.hi.md)
 
+**Версия: v1.0.1** (20.12.2026) · [История изменений](CHANGELOG.md)
+
 Локальная AI-лаборатория на Android-планшете: **Termux + Hermes Agent + локальные LLM на Hexagon NPU + Telegram-бот + Vision + генерация изображений + cron/уведомления**.
 
 Проект собран по рабочей конфигурации на планшете **RedMagic Astra (nubia NP05J, Snapdragon 8 Elite, Adreno 830, Android 16)** с root (Magisk) и приложением **Shadow Link** для обхода блокировки Telegram Bot API у интернет-провайдера.
@@ -10,13 +12,13 @@
 
 ## Что умеет лаборатория
 
-- **Hermes Agent** (NousResearch, v0.23.6 canary) в Termux: агент с инструментами (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` и др.), API-сервер на `127.0.0.1:8642`, дашборд на `127.0.0.1:9119`.
+- **Hermes Agent** (NousResearch, v0.23.6 canary) в Termux: агент с инструментами (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` и др.), API-сервер на `127.0.0.1:8642`, дашборд на `127.0.0.1:9119`. В промпт загружаются только локальные скиллы (20 cybersecurity, `model-control`, `fetch-page-title`); 44 неиспользуемых bundled-скилла отключены через `hermes skills opt-out --remove --yes` для экономии токенов.
 - **Локальные LLM на Hexagon NPU** через `llama.cpp` (сборка b12977, HTP0:0–3): 8 GGUF-моделей, слоты («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), контекст 64K, переключение и профили инструментов через `npu-helper.py`.
 - **Telegram-бот** (`@BotFather`): личные сообщения только разрешённым пользователям, long polling через `api.telegram.org` (трафик идёт через Shadow Link LinkNET/WARP, т.к. прямой доступ заблокирован провайдером).
-- **Cron и уведомления**: планировщик внутри gateway, доставка в Telegram (в т.ч. no-agent скрипты и напоминания).
+- **Cron, мониторинг и уведомления**: планировщик внутри gateway — `health-watchdog` каждые 15 мин, утренний дайджест в 09:00 (модель/RAM/SD/галерея/Vision/Telegram/VPN, курсы USD/EUR→RUB, погода по желанию, свежесть бэкапа), автобэкап в 09:05 (без секретов), `vpn-keeper` каждые 5 мин (проверяет `tun0` + Telegram API и переподключает Shadow Link при обрыве); доставка в Telegram (в т.ч. no-agent скрипты и напоминания).
 - **Vision**: Qwen3-VL-2B на Hexagon NPU (порт 8084) + умный `vision-proxy.py` (порт 8083) с on-demand свопом основной LLM.
 - **Генерация изображений**: SD-Turbo / SDXL-Turbo на Adreno GPU (Vulkan turnip) + Real-ESRGAN ×4 апскейл (HQ), helper API `/sd/*` и плагин Hermes `image_gen/local-sd` (инструмент `image_generate`).
-- **Shadow Link 3.6.x** (отдельное Android-приложение): LinkNET/DPI-обход, адаптивный AUTO, диагностический журнал.
+- **Shadow Link 3.6.x** (отдельное Android-приложение): LinkNET/DPI-обход, адаптивный AUTO, диагностический журнал. **Безопасность:** ADB TCP 5555 на планшете закрыт правилами `iptables`/`ip6tables` для всех интерфейсов, кроме loopback (ставит `autostart.sh`); helper продолжает работать через `127.0.0.1:5555`.
 
 ## Архитектура и порты
 
@@ -50,6 +52,7 @@
 | 8642 | Hermes API-сервер (OpenAI-совместимый, ключ из `.env`/`api_server_key.txt`) |
 | 9119 | Hermes dashboard (локально) |
 | 9120 | `npu-helper.py` — управление моделями, HF-загрузки, картинки, Vision-своп |
+| 5555 | `adbd` — только loopback (`127.0.0.1`); входящие подключения с других интерфейсов отбрасываются `iptables`/`ip6tables` |
 
 ## Документация
 
@@ -81,9 +84,11 @@
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — автозапуск Termux после загрузки (Magisk `service.d`).
 - [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — пример `~/.hermes/boot-runner.sh`: поднимает NPU-сервер, helper, vision-proxy и gateway после загрузки.
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — аккуратный перезапуск Hermes gateway с ожиданием health.
-- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — фоновый монитор туннеля/gateway с ПК (снимает диагностику при сбое).
+- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — фоновый монитор туннеля/gateway с ПК (снимает диагностику при сбое; `WATCH_HOURS=0` — постоянно, пример лаунчера [`scripts/extra/run_watch_tunnel.example.cmd`](scripts/extra/run_watch_tunnel.example.cmd), задача Планировщика `AstraAILabTunnelWatch`).
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — страховка от boot-loop при рискованной смене модели (возврат безопасного `npu-active.conf`).
-- [`scripts/extra/`](scripts/extra/) — вспомогательные скрипты (`chat_api.py`, `cron_test_notify.sh`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`).
+- [`scripts/extra/healthcheck.py`](scripts/extra/healthcheck.py) — healthcheck одной командой: на планшете (`python healthcheck.py`) или с ПК (`--pc`, после `adb forward`).
+- [`scripts/extra/vpn_keeper.sh`](scripts/extra/vpn_keeper.sh) — VPN keeper для no-agent cron `vpn-keeper` (`*/5 * * * *`).
+- [`CHANGELOG.md`](CHANGELOG.md) — история версий; [`scripts/extra/`](scripts/extra/) — вспомогательные скрипты (`chat_api.py`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`, `test_image_tool.py`, `check_docs.py` и др.).
 
 ## Быстрый старт (кратко)
 
@@ -93,6 +98,7 @@
 4. Настройте Telegram-бота (BotFather, `.env`, зависимости, сеть через Shadow Link). → [docs/05](docs/05-telegram-bot.md), [docs/09](docs/09-shadow-link-and-network.md)
 5. Подключите Vision и/или генерацию изображений. → [docs/07](docs/07-vision.md), [docs/08](docs/08-image-generation.md)
 6. Настройте cron/напоминания и бэкап. → [docs/06](docs/06-cron-and-notifications.md), [docs/10](docs/10-monitoring-and-backup.md)
+7. Проверьте всё одной командой: `python scripts/extra/healthcheck.py` (на планшете в Termux) или `python scripts/extra/healthcheck.py --pc` (с ПК после `adb forward`).
 
 ## Статус и ограничения
 
@@ -100,8 +106,12 @@
 - NPU-часть рассчитана на **Hexagon HTP v79 (Snapdragon 8 Elite)** и сборку `llama.cpp` b12977; на других SoC пути NPU/`libggml-htp-v79.so` могут не подойти (останется CPU/GPU, но это не проверялось).
 - Генерация изображений проверена на Adreno 830 через **Vulkan turnip**; прямой 1024×1024 нестабилен (используйте ≤768 и апскейл Real-ESRGAN).
 - Vision на 2B-модели отвечает на простые вопросы по картинке; при тяжёлой основной LLM (GPT-OSS-20B/Qwen3-30B) на время Vision-запроса основная модель останавливается и затем возвращается.
-- Telegram-бот работает через long polling; для ответа GPT-OSS-20B на агенте может требоваться 1.5–4 минуты (модель медленная на агенте, зато «умнее» и стабильнее 14B abliterated).
+- Telegram-бот работает через long polling; для ответа GPT-OSS-20B на агенте может требоваться 1.5–4 минуты (модель медленная на агенте, зато «умнее» и стабильнее 14B abliterated). Отключение bundled-скиллов и чистка тестовых сессий уменьшают системный промпт (см. `hermes prompt-size --platform telegram`), но не меняют скорость самой модели.
 - **Не используйте «Универсал 14B» (huihui-ai Qwen3-14B-abliterated) для агента/Telegram** — модель плохо вызывает инструменты. Только простой чат.
+- **Бэкапы без секретов:** ежедневный автобэкап Hermes намеренно не включает `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`; храните их отдельно (менеджер паролей или шифрованный архив). Архивы, содержавшие секреты, удалены.
+- **Telegram при обрыве VPN:** пока `tun0`/VPN не работает, планшет не может доставить сообщение в Telegram — сбой фиксируется в `vpn_keeper.log` и в логе ПК-монитора `watch_tunnel.py`, а уведомление о восстановлении приходит после возврата туннеля. Постоянный ПК-монитор требует включённого ПК и подключённого по ADB планшета.
+- **Line endings:** shell-скрипты в репозитории и на планшете должны быть в LF (`.gitattributes`, `install_termux_files.sh` снимает CR при копировании); CRLF-копия в `~/.hermes/scripts/` ломает cron ошибкой `$'\r': команда не найдена`.
+- **Сеть:** Telegram Bot API доступен только через Shadow Link LinkNET/WARP (прямой доступ заблокирован провайдером); ADB TCP 5555 слушает только для loopback, входящие с других интерфейсов блокируются `iptables`/`ip6tables`.
 
 ## Примеры
 

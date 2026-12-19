@@ -2,6 +2,8 @@
 
 🌐 [Русский](README.md) | **English** | [हिन्दी](README.hi.md)
 
+**Version: v1.0.1** (2026-12-20) · [Changelog](CHANGELOG.md)
+
 Local AI lab on an Android tablet: **Termux + Hermes Agent + local LLMs on Hexagon NPU + Telegram bot + Vision + image generation + cron/notifications**.
 
 The project is built from a working configuration on a **RedMagic Astra tablet (nubia NP05J, Snapdragon 8 Elite, Adreno 830, Android 16)** with root (Magisk) and the **Shadow Link** app to bypass the ISP block on the Telegram Bot API.
@@ -10,13 +12,13 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 
 ## What the lab can do
 
-- **Hermes Agent** (NousResearch, v0.23.6 canary) in Termux: an agent with tools (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation`, etc.), an API server on `127.0.0.1:8642`, and a dashboard on `127.0.0.1:9119`.
+- **Hermes Agent** (NousResearch, v0.23.6 canary) in Termux: an agent with tools (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation`, etc.), an API server on `127.0.0.1:8642`, and a dashboard on `127.0.0.1:9119`. Only local skills are loaded into the prompt (20 cybersecurity skills, `model-control`, `fetch-page-title`); 44 unused bundled skills are disabled via `hermes skills opt-out --remove --yes` to save tokens.
 - **Local LLMs on Hexagon NPU** via `llama.cpp` (build b12977, HTP0:0–3): 8 GGUF models, slots ("Smart Universal" GPT-OSS-20B MXFP4, "Fast Universal" Qwen3-30B-A3B, "Mega Coder", "Cybersecurity", "Universal 14B", "Agent Reserve", "Fast Reserve", "Test 0.5B"), 64K context, switching and tool profiles via `npu-helper.py`.
 - **Telegram bot** (`@BotFather`): direct messages only to allowed users, long polling via `api.telegram.org` (traffic goes through Shadow Link LinkNET/WARP because direct access is blocked by the ISP).
-- **Cron and notifications**: a scheduler inside the gateway, delivery to Telegram (including no-agent scripts and reminders).
+- **Cron, monitoring, and notifications**: a scheduler inside the gateway — `health-watchdog` every 15 min, morning digest at 09:00 (model/RAM/SD/gallery/Vision/Telegram/VPN, USD/EUR→RUB rates, optional weather, backup freshness), auto-backup at 09:05 (no secrets), `vpn-keeper` every 5 min (checks `tun0` + Telegram API and reconnects Shadow Link on failure); delivery to Telegram (including no-agent scripts and reminders).
 - **Vision**: Qwen3-VL-2B on Hexagon NPU (port 8084) + smart `vision-proxy.py` (port 8083) with on-demand swapping of the main LLM.
 - **Image generation**: SD-Turbo / SDXL-Turbo on the Adreno GPU (Vulkan turnip) + Real-ESRGAN ×4 upscale (HQ), helper API `/sd/*`, and Hermes plugin `image_gen/local-sd` (tool `image_generate`).
-- **Shadow Link 3.6.x** (separate Android app): LinkNET/DPI bypass, adaptive AUTO, diagnostic log.
+- **Shadow Link 3.6.x** (separate Android app): LinkNET/DPI bypass, adaptive AUTO, diagnostic log. **Security:** ADB TCP 5555 on the tablet is blocked by `iptables`/`ip6tables` on every non-loopback interface (installed by `autostart.sh`); the helper keeps using `127.0.0.1:5555`.
 
 ## Architecture and ports
 
@@ -50,6 +52,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 | 8642 | Hermes API server (OpenAI-compatible, key from `.env`/`api_server_key.txt`) |
 | 9119 | Hermes dashboard (local) |
 | 9120 | `npu-helper.py` — model management, HF downloads, images, Vision swap |
+| 5555 | `adbd` — loopback only (`127.0.0.1`); inbound connections from other interfaces are dropped by `iptables`/`ip6tables` |
 
 ## Documentation
 
@@ -81,9 +84,11 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — Termux autostart after boot (Magisk `service.d`).
 - [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — example `~/.hermes/boot-runner.sh`: starts the NPU server, helper, vision-proxy and gateway after boot.
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — clean restart of the Hermes gateway with a health wait.
-- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — background tunnel/gateway monitor running on the PC (collects diagnostics on failure).
+- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — background tunnel/gateway monitor running on the PC (collects diagnostics on failure; `WATCH_HOURS=0` runs forever, example launcher [`scripts/extra/run_watch_tunnel.example.cmd`](scripts/extra/run_watch_tunnel.example.cmd), Task Scheduler task `AstraAILabTunnelWatch`).
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — boot-loop safeguard for risky model changes (restores the safe `npu-active.conf`).
-- [`scripts/extra/`](scripts/extra/) — auxiliary scripts (`chat_api.py`, `cron_test_notify.sh`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`).
+- [`scripts/extra/healthcheck.py`](scripts/extra/healthcheck.py) — one-command healthcheck: on the tablet (`python healthcheck.py`) or from a PC (`--pc`, after `adb forward`).
+- [`scripts/extra/vpn_keeper.sh`](scripts/extra/vpn_keeper.sh) — VPN keeper for the no-agent cron `vpn-keeper` (`*/5 * * * *`).
+- [`CHANGELOG.md`](CHANGELOG.md) — version history; [`scripts/extra/`](scripts/extra/) — auxiliary scripts (`chat_api.py`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`, `test_image_tool.py`, `check_docs.py`, etc.).
 
 ## Quick start (short version)
 
@@ -93,6 +98,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 4. Set up the Telegram bot (BotFather, `.env`, dependencies, networking through Shadow Link). → [docs/05](docs/en/05-telegram-bot.md), [docs/09](docs/en/09-shadow-link-and-network.md)
 5. Connect Vision and/or image generation. → [docs/07](docs/en/07-vision.md), [docs/08](docs/en/08-image-generation.md)
 6. Set up cron/reminders and backup. → [docs/06](docs/en/06-cron-and-notifications.md), [docs/10](docs/en/10-monitoring-and-backup.md)
+7. Check everything with one command: `python scripts/extra/healthcheck.py` (on the tablet in Termux) or `python scripts/extra/healthcheck.py --pc` (on a PC after `adb forward`).
 
 ## Status and limitations
 
@@ -100,8 +106,12 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - The NPU part targets **Hexagon HTP v79 (Snapdragon 8 Elite)** and `llama.cpp` build b12977; on other SoCs the NPU paths/`libggml-htp-v79.so` may not work (CPU/GPU would remain, but this has not been tested).
 - Image generation is verified on the Adreno 830 via **Vulkan turnip**; direct 1024×1024 is unstable (use ≤768 and Real-ESRGAN upscaling).
 - Vision on the 2B model answers simple questions about an image; with a heavy main LLM (GPT-OSS-20B/Qwen3-30B), the main model is stopped for the duration of a Vision request and then restored.
-- The Telegram bot works via long polling; a GPT-OSS-20B reply in the agent may take 1.5–4 minutes (the model is slow in the agent, but "smarter" and more stable than 14B abliterated).
+- The Telegram bot works via long polling; a GPT-OSS-20B reply in the agent may take 1.5–4 minutes (the model is slow in the agent, but "smarter" and more stable than 14B abliterated). Disabling bundled skills and pruning test sessions reduce the system prompt (see `hermes prompt-size --platform telegram`) but do not change the model's own speed.
 - **Do not use "Universal 14B" (huihui-ai Qwen3-14B-abliterated) for the agent/Telegram** — the model is poor at calling tools. For simple chat only.
+- **Backups without secrets:** the daily Hermes auto-backup intentionally excludes `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`; keep them separately (password manager or encrypted archive). Old archives that contained secrets were deleted.
+- **Telegram while the VPN is down:** while `tun0`/VPN is unavailable the tablet cannot deliver messages to Telegram — the outage is logged in `vpn_keeper.log` and the PC monitor log `watch_tunnel.py`, and the recovery notice arrives once the tunnel is back. The persistent PC monitor requires the PC to be on and the tablet connected via ADB.
+- **Line endings:** shell scripts in the repo and on the tablet must stay LF (`.gitattributes`; `install_termux_files.sh` strips CR on copy); a CRLF copy in `~/.hermes/scripts/` breaks cron with `$'\r': команда не найдена`.
+- **Network:** Telegram Bot API is reachable only through Shadow Link LinkNET/WARP (direct access is blocked by the ISP); ADB TCP 5555 listens for loopback only, inbound connections from other interfaces are dropped by `iptables`/`ip6tables`.
 
 ## Examples
 

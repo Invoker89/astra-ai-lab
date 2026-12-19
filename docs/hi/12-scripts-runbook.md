@@ -134,7 +134,9 @@ echo "Тест" | hermes send -t telegram
 | Reminder/notification | `echo "текст" \| hermes send -t telegram` या no-agent cron (`hermes cron create ... --script ... --no-agent --deliver telegram`) — देखें [06](06-cron-and-notifications.md) |
 | Image generation check करना | `curl 127.0.0.1:9120/sd/status`; PC से `python scripts/extra/t_sd_api.py 512 512 "prompt"`; error पर — `~/.hermes/logs/sd-gen-*.log` |
 | Vision check करना | `curl 127.0.0.1:8083/v1/models`; test `test_vision_tool.py` (Hermes venv में) |
-| Tunnel monitoring (PC) | `adb forward tcp:19120 tcp:9120`, फिर `python scripts/watch_tunnel.py` (log `tunnel_watch.log`, failure पर diagnostic snapshots) |
+| Tunnel monitoring (PC) | `adb forward tcp:19120 tcp:9120`, फिर `python scripts/watch_tunnel.py` (log `tunnel_watch.log`, failure पर diagnostic snapshots; `WATCH_HOURS=0` — लगातार, task `AstraAILabTunnelWatch`) |
+| एक command में healthcheck | टैबलेट पर: `python scripts/extra/healthcheck.py`; PC पर `adb forward` के बाद: `python scripts/extra/healthcheck.py --pc` |
+| VPN keeper हाथ से | `bash ~/.hermes/scripts/vpn_keeper.sh; echo rc=$?` (सब ठीक हो तो चुप, log `~/.hermes/logs/vpn_keeper.log`; cron `vpn-keeper` हर 5 मिनट) |
 | Dial-over/Hermes API test | `python /data/local/tmp/chat_api.py "привет"` (या prompt वाली file का path) |
 
 ## 4. Helper scripts और उनकी जगह
@@ -160,6 +162,9 @@ echo "Тест" | hermes send -t telegram
 | [`scripts/extra/shadow_auto_connect.sh`](../../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, UI/tun0 के लिए `su`) | reboot के बाद Shadow Link VPN auto-connect |
 | [`scripts/extra/pack-vk.sh`](../../scripts/extra/pack-vk.sh) | Termux (एक बार) | `bash pack-vk.sh` | SD के लिए turnip-bundle `vk/` pack करना |
 | [`scripts/extra/run-job.sh`](../../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | admin/helper द्वारा | सिर्फ़ NPU पर experimental SD के लिए |
+| [`scripts/extra/healthcheck.py`](../../scripts/extra/healthcheck.py) | Termux या PC | `python healthcheck.py` / `python healthcheck.py --pc` | पूरे stack की झटपट जाँच |
+| [`scripts/extra/vpn_keeper.sh`](../../scripts/extra/vpn_keeper.sh) | `~/.hermes/scripts/` | no-agent cron `vpn-keeper` (`*/5 * * * *`) | `tun0` + Telegram API की निगरानी, VPN दोबारा जोड़ना |
+| [`scripts/extra/run_watch_tunnel.example.cmd`](../../scripts/extra/run_watch_tunnel.example.cmd) | PC (`watch_tunnel.py` के पास) | Windows Task Scheduler / हाथ से | लगातार tunnel monitor (उदाहरण launcher) |
 
 ## 5. ज़रूरी warnings
 
@@ -168,3 +173,18 @@ echo "Тест" | hermes send -t telegram
 - `bootloop_guard.py` के लिए पहले से तैयार `safe_npu_active.conf` (जैसे GPT-OSS-20B के साथ) और चालू ADB चाहिए; experiments से पहले इसे पास में रखें।
 - दो model switches एक साथ न करें, और न ही SD generation + SDXL एक साथ Vision swap के साथ चलाएँ: NPU एक ही है, race conditions और OOM हो सकते हैं।
 - Android reboot के बाद screen unlock किए बिना Termux का CE storage उपलब्ध नहीं हो सकता — `99-hermes-autostart.sh` unlock का इंतज़ार करता है; `/data/local/tmp/hermes-boot-service.log` check करें।
+
+## 6. Auto-backup की जाँच और उससे restore
+
+Archive `~/.hermes/backups/hermes-cfg-*.tar.gz` में कोई secret नहीं होता (`.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`)। साफ़ directory में restore की जाँच (Termux):
+
+```sh
+F=$(ls -t ~/.hermes/backups/hermes-cfg-*.tar.gz | head -1)
+T=$(mktemp -d)
+tar xzf "$F" -C "$T"
+ls "$T/.hermes/config.yaml" "$T/.hermes/SOUL.md" "$T/.hermes/scripts/npu-helper.py" "$T/.hermes/cron/jobs.json"
+find "$T/.hermes" -maxdepth 2 \( -name '.env' -o -name 'api_server_key.txt' -o -name 'hf_token.txt' -o -name 'dashboard_token.txt' \)   # खाली होना चाहिए
+rm -rf "$T"
+```
+
+PC पर: `python scripts/extra/backup_pull.py --dest "<folder>"` नए archives खींचता है और `verify: <archive> members=... bytes=... OK` छापता है (या `SECRETS FOUND` / `MISSING=...` और exit code 1)। Archive से configs restore करने के बाद `.env`/keys सुरक्षित storage से हाथ से वापस रखें। 20.12.2026 को `hermes-cfg-20261219-235149.tar.gz` पर जाँचा (621 members, ~3.62 MB uncompressed, कोई secret नहीं, ज़रूरी files मौजूद)।

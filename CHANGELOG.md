@@ -1,0 +1,33 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
+
+## [v1.0.1] — 2026-12-20
+
+Improvement release after the stable v1.0.0 photo-generation stack was restored (experimental photo-editing code was rolled back and is not part of the repo).
+
+### Added
+- **VPN keeper** `scripts/extra/vpn_keeper.sh` (no-agent cron `vpn-keeper`, `*/5 * * * *`): checks `tun0` and `https://api.telegram.org/` (`302`); when the tunnel is down and the screen is awake, tries `shadow_auto_connect.sh`, logs to `~/.hermes/logs/vpn_keeper.log`, and reports recovery to Telegram. Stays silent when healthy.
+- **Persistent PC tunnel monitor**: `watch_tunnel.py` now accepts `WATCH_HOURS=0` (run forever) and logs even when the console is detached. Example launcher `run_watch_tunnel.cmd` + Task Scheduler task `AstraAILabTunnelWatch` (at logon, `pythonw.exe`).
+- **Healthcheck script** `scripts/extra/healthcheck.py`: one-command checklist for tablet (`python healthcheck.py`) or PC after `adb forward` (`python healthcheck.py --pc`); checks helper/NPU/gateway, SD models, vision-proxy, Telegram API, `tun0`, backup freshness and cron jobs.
+- **Extended morning digest** (`morning_digest.sh`): VPN `tun0` status, USD/EUR→RUB rates (open.er-api.com), optional weather via `~/.hermes/digest_city.txt` (open-meteo.com, no API key), and backup archive freshness (warning if older than 26 h).
+- **Security hardening**:
+  - `autostart.sh` installs iptables/ip6tables rules dropping inbound TCP 5555 (ADB) on all non-loopback interfaces, so the helper can still use `127.0.0.1:5555` while Wi-Fi clients cannot reach ADB.
+  - `daily_backup.sh` **excludes secrets** (`.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`) plus `*.bak*`, `__pycache__`, `.curator_*`; backup member ownership/permissions fixed before archiving.
+  - `backup_pull.py` verification checks the expected files are present and that no secret files leaked into the archive.
+- **Cron reliability fix**: shell scripts must keep LF line endings; CRLF caused `$'\r': command not found` in cron. Added `.gitattributes` (`*.sh`, `*.py`, `*.yaml`, `*.yml`, `*.md` = LF), and `install_termux_files.sh` strips CR after copying (`sed -i 's/\r$//'`).
+- **Speed / cleanup**: bundled unused Hermes skills disabled and removed (`hermes skills opt-out --remove --yes`, `.no-bundled-skills` marker; 44 skills removed, 22 local skills kept), test junk cleared from `~/.hermes/memories/USER.md`, old test `api_server`/`oneshot`/`tui` sessions pruned from `state.db`.
+- `CHANGELOG.md`, trilingual docs updated (RU master, EN, HI).
+
+### Changed
+- `daily_backup.sh`: old archives containing secrets deleted; new archives are created without `.env`/keys and verified by `backup_pull.py`.
+- `morning_digest.sh`: fixed `tun0` detection on Termux (netlink requires `su -c ip ...`).
+- `health_watchdog.sh`: Telegram API check retries twice before alerting; normalized to LF.
+- Docs: production cron table, VPN keeper, ADB firewall, backup secrets policy, healthcheck, known limitations.
+
+### Known limitations
+- See "Статус и ограничения" / "Status and limitations" in the READMEs. In short: GPT-OSS-20B on the agent is slow (1.5–4 min per Telegram reply); Telegram alerts from the tablet cannot be delivered while the VPN tunnel is down (the watchdog/keeper reports recovery after the tunnel returns); backup archives no longer contain secrets, so `.env`/keys must be stored separately (password manager / encrypted archive); the persistent PC tunnel monitor requires the PC to be on and the tablet connected by ADB.
+
+## [v1.0.0] — 2026-12-19
+
+- Initial public release: tablet guide, GGUF/NPU helper, Hermes Agent setup, Telegram bot via Shadow Link, Vision (Qwen3-VL-2B + proxy swap), local image generation (SD-Turbo/SDXL-Turbo + Real-ESRGAN HQ), cron watchdog/digest/backup, PC backup pull, trilingual docs (RU/EN/HI), docs CI.

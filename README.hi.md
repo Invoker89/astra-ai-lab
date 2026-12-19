@@ -2,6 +2,8 @@
 
 🌐 [Русский](README.md) | [English](README.en.md) | **हिन्दी**
 
+**संस्करण: v1.0.1** (20.12.2026) · [Changelog](CHANGELOG.md)
+
 Android टैबलेट पर एक लोकल AI-लैब: **Termux + Hermes Agent + Hexagon NPU पर लोकल LLM + Telegram-बॉट + Vision + इमेज जनरेशन + cron/नोटिफिकेशन**।
 
 यह प्रोजेक्ट **RedMagic Astra (nubia NP05J, Snapdragon 8 Elite, Adreno 830, Android 16)** टैबलेट की काम करती कॉन्फ़िगरेशन पर बनाया गया है — root (Magisk) और **Shadow Link** ऐप के साथ, ताकि इंटरनेट प्रोवाइडर द्वारा Telegram Bot API की ब्लॉकिंग से बचा जा सके।
@@ -10,13 +12,13 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 
 ## लैब क्या-क्या कर सकती है
 
-- **Hermes Agent** (NousResearch, v0.23.6 canary) Termux में: टूल्स वाला एजेंट (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` आदि), `127.0.0.1:8642` पर API-सर्वर और `127.0.0.1:9119` पर dashboard।
+- **Hermes Agent** (NousResearch, v0.23.6 canary) Termux में: टूल्स वाला एजेंट (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` आदि), `127.0.0.1:8642` पर API-सर्वर और `127.0.0.1:9119` पर dashboard। प्रॉम्प्ट में सिर्फ़ लोकल स्किल्स लोड होते हैं (20 cybersecurity, `model-control`, `fetch-page-title`); टोकन बचाने के लिए 44 अनुपयोगी bundled स्किल्स `hermes skills opt-out --remove --yes` से बंद कर दिए गए हैं।
 - **Hexagon NPU पर लोकल LLM**, `llama.cpp` के ज़रिए (b12977 बिल्ड, HTP0:0–3): 8 GGUF मॉडल, स्लॉट («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), 64K कॉन्टेक्स्ट, और `npu-helper.py` के ज़रिए स्विचिंग व टूल प्रोफ़ाइल।
 - **Telegram-बॉट** (`@BotFather`): निजी मैसेज सिर्फ़ अनुमति वाले यूज़र्स को, `api.telegram.org` के ज़रिए long polling (ट्रैफ़िक Shadow Link LinkNET/WARP से जाता है, क्योंकि प्रोवाइडर ने सीधा एक्सेस ब्लॉक किया हुआ है)।
-- **Cron और नोटिफिकेशन**: gateway के अंदर शेड्यूलर, Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
+- **Cron, मॉनिटरिंग और नोटिफिकेशन**: gateway के अंदर शेड्यूलर — `health-watchdog` हर 15 मिनट, सुबह का digest 09:00 पर (मॉडल/RAM/SD/गैलरी/Vision/Telegram/VPN, USD/EUR→RUB दरें, चाहें तो मौसम, backup की ताज़गी), ऑटो-बैकअप 09:05 पर (बिना सीक्रेट), `vpn-keeper` हर 5 मिनट (tun0 + Telegram API जाँचता है और बंद होने पर Shadow Link दोबारा जोड़ता है); Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
 - **Vision**: Hexagon NPU पर Qwen3-VL-2B (पोर्ट 8084) + स्मार्ट `vision-proxy.py` (पोर्ट 8083), जो ज़रूरत पड़ने पर मुख्य LLM का on-demand स्वैप करता है।
 - **इमेज जनरेशन**: Adreno GPU पर SD-Turbo / SDXL-Turbo (Vulkan turnip) + Real-ESRGAN ×4 अपस्केल (HQ), helper API `/sd/*` और Hermes प्लगइन `image_gen/local-sd` (टूल `image_generate`)।
-- **Shadow Link 3.6.x** (अलग Android ऐप): LinkNET/DPI-बायपास, एडैप्टिव AUTO, डायग्नोस्टिक लॉग।
+- **Shadow Link 3.6.x** (अलग Android ऐप): LinkNET/DPI-बायपास, एडैप्टिव AUTO, डायग्नोस्टिक लॉग। **सुरक्षा:** टैबलेट पर ADB TCP 5555 सभी non-loopback interfaces के लिए `iptables`/`ip6tables` से बंद है (`autostart.sh` लगाता है); helper `127.0.0.1:5555` से काम करता रहता है।
 
 ## आर्किटेक्चर और पोर्ट
 
@@ -50,6 +52,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 | 8642 | Hermes API-सर्वर (OpenAI-संगत, की `.env`/`api_server_key.txt` से) |
 | 9119 | Hermes dashboard (लोकल) |
 | 9120 | `npu-helper.py` — मॉडल प्रबंधन, HF डाउनलोड, इमेज, Vision स्वैप |
+| 5555 | `adbd` — सिर्फ़ loopback (`127.0.0.1`); दूसरे interfaces से inbound connections `iptables`/`ip6tables` से drop होते हैं |
 
 ## डॉक्युमेंटेशन
 
@@ -81,9 +84,11 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — बूट के बाद Termux का ऑटोस्टार्ट (Magisk `service.d`)।
 - [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — उदाहरण `~/.hermes/boot-runner.sh`: बूट के बाद NPU server, helper, vision-proxy और gateway शुरू करता है।
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — health का इंतज़ार करते हुए Hermes gateway का साफ़-सुथरा रीस्टार्ट।
-- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — PC से टनल/gateway का बैकग्राउंड मॉनिटर (फ़ेल होने पर डायग्नोस्टिक्स इकट्ठा करता है)।
+- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — PC से टनल/gateway का बैकग्राउंड मॉनिटर (फ़ेल होने पर डायग्नोस्टिक्स इकट्ठा करता है; `WATCH_HOURS=0` — लगातार, उदाहरण launcher [`scripts/extra/run_watch_tunnel.example.cmd`](scripts/extra/run_watch_tunnel.example.cmd), Task Scheduler task `AstraAILabTunnelWatch`)।
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — जोखिम भरे मॉडल बदलाव पर boot-loop से सुरक्षा (सुरक्षित `npu-active.conf` वापस लौटाता है)।
-- [`scripts/extra/`](scripts/extra/) — सहायक स्क्रिप्ट्स (`chat_api.py`, `cron_test_notify.sh`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`)।
+- [`scripts/extra/healthcheck.py`](scripts/extra/healthcheck.py) — एक ही command में healthcheck: टैबलेट पर (`python healthcheck.py`) या PC से (`--pc`, `adb forward` के बाद)।
+- [`scripts/extra/vpn_keeper.sh`](scripts/extra/vpn_keeper.sh) — no-agent cron `vpn-keeper` (`*/5 * * * *`) के लिए VPN keeper।
+- [`CHANGELOG.md`](CHANGELOG.md) — संस्करण इतिहास; [`scripts/extra/`](scripts/extra/) — सहायक स्क्रिप्ट्स (`chat_api.py`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`, `test_image_tool.py`, `check_docs.py` आदि)।
 
 ## त्वरित शुरुआत (संक्षेप में)
 
@@ -93,6 +98,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 4. Telegram-बॉट सेट करें (BotFather, `.env`, डिपेंडेंसी, Shadow Link के ज़रिए नेटवर्क)। → [docs/05](docs/hi/05-telegram-bot.md), [docs/09](docs/hi/09-shadow-link-and-network.md)
 5. Vision और/या इमेज जनरेशन जोड़ें। → [docs/07](docs/hi/07-vision.md), [docs/08](docs/hi/08-image-generation.md)
 6. cron/रिमाइंडर और बैकअप सेट करें। → [docs/06](docs/hi/06-cron-and-notifications.md), [docs/10](docs/hi/10-monitoring-and-backup.md)
+7. सब कुछ एक command से जाँचें: `python scripts/extra/healthcheck.py` (टैबलेट पर Termux में) या `python scripts/extra/healthcheck.py --pc` (PC से `adb forward` के बाद)।
 
 ## स्थिति और सीमाएँ
 
@@ -100,8 +106,12 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - NPU वाला हिस्सा **Hexagon HTP v79 (Snapdragon 8 Elite)** और `llama.cpp` b12977 बिल्ड के लिए बना है; दूसरे SoC पर NPU/`libggml-htp-v79.so` वाले रास्ते काम न करें (CPU/GPU रह जाएगा, पर उसे जाँचा नहीं गया है)।
 - इमेज जनरेशन Adreno 830 पर **Vulkan turnip** के ज़रिए जाँची गई है; सीधा 1024×1024 अस्थिर है (≤768 इस्तेमाल करें और Real-ESRGAN से अपस्केल करें)।
 - Vision 2B मॉडल पर तस्वीर से जुड़े सरल सवालों का जवाब देता है; जब मुख्य LLM भारी हो (GPT-OSS-20B/Qwen3-30B), तो Vision-रिक्वेस्ट के दौरान मुख्य मॉडल रुकता है और फिर लौट आता है।
-- Telegram-बॉट long polling पर काम करता है; एजेंट पर GPT-OSS-20B का जवाब देने में 1.5–4 मिनट लग सकते हैं (एजेंट पर मॉडल धीमा है, पर 14B abliterated से «समझदार» और ज़्यादा स्थिर है)।
+- Telegram-बॉट long polling पर काम करता है; एजेंट पर GPT-OSS-20B का जवाब देने में 1.5–4 मिनट लग सकते हैं (एजेंट पर मॉडल धीमा है, पर 14B abliterated से «समझदार» और ज़्यादा स्थिर है)। bundled स्किल्स बंद करने और टेस्ट सेशन साफ़ करने से सिस्टम प्रॉम्प्ट छोटा होता है (`hermes prompt-size --platform telegram` देखें), पर मॉडल की अपनी रफ़्तार नहीं बदलती।
 - **«Универсал 14B» (huihui-ai Qwen3-14B-abliterated) को एजेंट/Telegram के लिए इस्तेमाल न करें** — यह मॉडल टूल्स ठीक से कॉल नहीं करता। सिर्फ़ साधारण चैट के लिए।
+- **बिना सीक्रेट वाले बैकअप:** रोज़ का Hermes ऑटो-बैकअप जानबूझकर `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt` शामिल नहीं करता; इन्हें अलग रखें (password manager या encrypted archive)। सीक्रेट वाले पुराने archives हटा दिए गए हैं।
+- **VPN बंद होने पर Telegram:** जब तक `tun0`/VPN काम नहीं करता, टैबलेट Telegram पर message नहीं भेज सकता — outage `vpn_keeper.log` और PC monitor log `watch_tunnel.py` में दर्ज होता है, और recovery सूचना tunnel लौटने पर आती है। लगातार चलने वाले PC monitor के लिए PC चालू और टैबलेट ADB से जुड़ा होना ज़रूरी है।
+- **Line endings:** repo और टैबलेट की shell scripts LF में ही रहें (`.gitattributes`; `install_termux_files.sh` copy करते समय CR हटाता है); `~/.hermes/scripts/` में CRLF copy cron को `$'\r': команда не найдена` से तोड़ देती है।
+- **नेटवर्क:** Telegram Bot API सिर्फ़ Shadow Link LinkNET/WARP के ज़रिए उपलब्ध है (सीधा एक्सेस ISP ने ब्लॉक किया है); ADB TCP 5555 सिर्फ़ loopback के लिए सुनता है, दूसरे interfaces से inbound connections `iptables`/`ip6tables` से drop होते हैं।
 
 ## उदाहरण
 

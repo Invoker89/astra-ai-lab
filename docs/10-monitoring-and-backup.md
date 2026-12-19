@@ -12,6 +12,8 @@
 | Telegram API через VPN | `adb shell "curl -sS -m 6 -o /dev/null -w '%{http_code} %{time_total}s\n' https://api.telegram.org/"` | `302 ~0.3s` |
 | Луны/туннель | `adb shell "ip -o addr show tun0"` | строка с `tun0` |
 
+Одной командой: `python scripts/extra/healthcheck.py` (на планшете в Termux) или `python scripts/extra/healthcheck.py --pc` (с ПК после `adb forward`) — печатает чек-лист `[OK]/[FAIL]/[WARN]` и возвращает код 0/1 (helper/NPU/gateway, SD-модели, vision-proxy, Telegram API, `tun0`, свежесть бэкапа, cron-задачи).
+
 Проброс портов:
 
 ```sh
@@ -54,7 +56,7 @@ adb forward tcp:19120 tcp:9120
 python scripts/watch_tunnel.py
 ```
 
-Переменные окружения: `ADB_PATH`, `ADB_SERIAL`, `HELPER_STATUS_URL`, `SHADOW_LINK_DIAG`, `WATCH_LOG`, `WATCH_HOURS` (по умолчанию 4 часа). Пример строки лога:
+Переменные окружения: `ADB_PATH`, `ADB_SERIAL`, `HELPER_STATUS_URL`, `SHADOW_LINK_DIAG`, `WATCH_LOG`, `WATCH_HOURS` (по умолчанию 4 часа; `0` = бесконечно). Пример строки лога:
 
 ```
 [2026-12-19 13:33:57] state gw=200 npu=False active=qwen3-... job=waiting tun=True mem=6.99GB
@@ -64,6 +66,8 @@ python scripts/watch_tunnel.py
 ```
 
 Кратковременный `gw=0` при смене модели/перезапуске gateway — нормально. Важный сигнал — `tun=False` или `gw=0`, который не возвращается через 1–2 минуты.
+
+**Постоянный монитор на ПК:** пример лаунчера — [`scripts/extra/run_watch_tunnel.example.cmd`](../scripts/extra/run_watch_tunnel.example.cmd) (копируется рядом с `watch_tunnel.py`, например в папку `monitor`, с `WATCH_HOURS=0`, `adb forward tcp:19120 tcp:9120` и запуском `pythonw.exe` без окна). В Планировщике Windows создана задача **`AstraAILabTunnelWatch`** (триггер «при входе в систему», скрытая, без ограничения времени выполнения, перезапуск при сбое) — она держит `watch_tunnel.py` постоянно и пишет `monitor\tunnel_watch.log`. Проверено 19.12.2026: задача `Running`, процесс `pythonw.exe` жив, первые записи `monitor started` / `state gw=200 npu=True active=gpt-oss-20b-mxfp4 job=None tun=True mem=5.52GB`.
 
 ## Защита от boot-loop: `bootloop_guard.py`
 
@@ -100,7 +104,7 @@ tar czf ~/storage/downloads/hermes-cfg-$(date +%Y%m%d-%H%M).tar.gz \
   .hermes/api_server_key.txt 2>/dev/null
 ```
 
-Полный «пост-root» бэкап (как `post-root-backup.tar.gz`): `.hermes` без крупных каталогов + `.termux` (по желанию) — десятки МБ. `.env`/`config.yaml`/ключи внутри архива считайте секретами.
+Полный «пост-root» бэкап (как `post-root-backup.tar.gz`): `.hermes` без крупных каталогов + `.termux` (по желанию) — десятки МБ. `.env`/`config.yaml`/ключи внутри архива считайте секретами. В ежедневном автобэкапе (ниже) секреты намеренно **не** включаются — `.env` и `*_key.txt`/`*_token.txt` храните отдельно (менеджер паролей или зашифрованный архив).
 
 С ПК можно снять `adb exec-out su -c 'tar ...' > backup.tar.gz` или скопировать через `adb pull`.
 
@@ -121,7 +125,7 @@ No-agent задача в Hermes может, например, раз в сутк
 
 ### Наш рабочий автобэкап (планшет + ПК + OneDrive)
 
-- **Планшет:** cron `daily-backup` (`id af38376cd2d6`) ежедневно в **09:05 МСК** запускает `~/.hermes/scripts/daily_backup.sh`. В начале скрипт сразу отправляет в Telegram «🗄️ Автобэкап Hermes: начал формирование бэкапа (ДД.ММ ЧЧ:ММ)», затем создаёт `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (chmod 600; scripts, skills, plugins, `config.yaml`, `.env`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `api_server_key.txt`, `npu-active.conf`, `SOUL.md`; без моделей/логов/картинок), хранит последние 7 архивов. После успеха молчит; при ошибке пишет в Telegram и `~/.hermes/logs/backup.log`.
-- **ПК:** [`scripts/extra/backup_pull.py`](../scripts/extra/backup_pull.py) забирает свежие архивы с планшета по ADB в `backup-20261217-post-root/tablet-autobackups/` (папка OneDrive) и проверяет целостность последнего архива (`tarfile`, наличие `config.yaml`, `.env`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md`, ненулевой размер). Если планшет не подключён — тихо выходит с кодом 0.
+- **Планшет:** cron `daily-backup` (`id af38376cd2d6`) ежедневно в **09:05 МСК** запускает `~/.hermes/scripts/daily_backup.sh`. В начале скрипт сразу отправляет в Telegram «🗄️ Автобэкап Hermes: начал формирование бэкапа (ДД.ММ ЧЧ:ММ)», затем создаёт `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (chmod 600; scripts, skills, plugins, `memories`, `config.yaml`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `npu-active.conf`, `SOUL.md`; без моделей/логов/картинок, без `*.bak*`/`__pycache__`), хранит последние 7 архивов. **Секреты исключены:** `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt` в архив не попадают (перед архивацией владелец файлов приводится к пользователю Termux). После успеха молчит; при ошибке пишет в Telegram и `~/.hermes/logs/backup.log`.
+- **ПК:** [`scripts/extra/backup_pull.py`](../scripts/extra/backup_pull.py) забирает свежие архивы с планшета по ADB в `backup-20261217-post-root/tablet-autobackups/` (папка OneDrive) и проверяет последний архив (`tarfile`: наличие `config.yaml`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md`, ненулевой размер данных и **отсутствие** секретных файлов `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`; при утечке — `SECRETS FOUND` и код 1). Если планшет не подключён — тихо выходит с кодом 0.
 - На ПК создана задача планировщика Windows **`AstraAILabPullBackups`** — ежедневно в **10:00** (после бэкапа на планшете) запускает `backup_pull.py --dest ".../backup-20261217-post-root/tablet-autobackups"`. Запуск вручную: `python scripts/extra/backup_pull.py --dest "<папка>"`.
-- Проверено 19.12.2026: скачаны 2 архива, последний (`hermes-cfg-20261219-163901.tar.gz`) прошёл проверку — 453 элемента, ~3.58 МБ распакованных данных, все обязательные файлы на месте.
+- Проверено 19–20.12.2026: старые архивы с `.env` удалены; новый архив `hermes-cfg-20261219-235149.tar.gz` (1 125 597 Б, 621 элемент, ~3.62 МБ распакованных данных) прошёл `backup_pull.py` — `verify: ... OK`, секретов в архиве нет; восстановление из архива в чистый каталог проверено (обязательные файлы на месте, `.env` отсутствует) — [12](12-scripts-runbook.md).

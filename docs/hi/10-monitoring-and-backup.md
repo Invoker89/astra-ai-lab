@@ -12,6 +12,8 @@
 | VPN के ज़रिए Telegram API | `adb shell "curl -sS -m 6 -o /dev/null -w '%{http_code} %{time_total}s\n' https://api.telegram.org/"` | `302 ~0.3s` |
 | Tunnel / `tun0` | `adb shell "ip -o addr show tun0"` | `tun0` वाली line |
 
+एक ही command: `python scripts/extra/healthcheck.py` (tablet पर Termux में) या `python scripts/extra/healthcheck.py --pc` (PC पर `adb forward` के बाद) — `[OK]/[FAIL]/[WARN]` checklist छापता है और code 0/1 लौटाता है (helper/NPU/gateway, SD models, vision-proxy, Telegram API, `tun0`, backup की ताज़गी, cron jobs)।
+
 Port forwarding:
 
 ```sh
@@ -54,7 +56,7 @@ adb forward tcp:19120 tcp:9120
 python scripts/watch_tunnel.py
 ```
 
-Environment variables: `ADB_PATH`, `ADB_SERIAL`, `HELPER_STATUS_URL`, `SHADOW_LINK_DIAG`, `WATCH_LOG`, `WATCH_HOURS` (default 4 घंटे)। Log line का उदाहरण:
+Environment variables: `ADB_PATH`, `ADB_SERIAL`, `HELPER_STATUS_URL`, `SHADOW_LINK_DIAG`, `WATCH_LOG`, `WATCH_HOURS` (default 4 घंटे; `0` = बिना रुके हमेशा)। Log line का उदाहरण:
 
 ```
 [2026-12-19 13:33:57] state gw=200 npu=False active=qwen3-... job=waiting tun=True mem=6.99GB
@@ -64,6 +66,8 @@ Environment variables: `ADB_PATH`, `ADB_SERIAL`, `HELPER_STATUS_URL`, `SHADOW_LI
 ```
 
 Model बदलते समय/gateway restart होते समय थोड़ी देर का `gw=0` normal है। असली signal है `tun=False` या `gw=0` जो 1–2 मिनट में वापस न आए।
+
+**PC पर स्थायी monitor:** launcher का उदाहरण — [`scripts/extra/run_watch_tunnel.example.cmd`](../../scripts/extra/run_watch_tunnel.example.cmd) (`watch_tunnel.py` के पास copy करें, जैसे `monitor` folder में; `WATCH_HOURS=0`, `adb forward tcp:19120 tcp:9120`, और `pythonw.exe` बिना console window)। Windows Task Scheduler में task **`AstraAILabTunnelWatch`** बनाया गया है (trigger "at logon", hidden, execution time limit नहीं, failure पर restart) — यह `watch_tunnel.py` को लगातार चलाए रखता है और `monitor\tunnel_watch.log` लिखता है। 19.12.2026 को जाँचा: task `Running`, `pythonw.exe` ज़िंदा, पहली entries `monitor started` / `state gw=200 npu=True active=gpt-oss-20b-mxfp4 job=None tun=True mem=5.52GB`।
 
 ## Boot-loop से सुरक्षा: `bootloop_guard.py`
 
@@ -100,7 +104,7 @@ tar czf ~/storage/downloads/hermes-cfg-$(date +%Y%m%d-%H%M).tar.gz \
   .hermes/api_server_key.txt 2>/dev/null
 ```
 
-पूरा «post-root» backup (`post-root-backup.tar.gz` जैसा): बड़ी directories के बिना `.hermes` + `.termux` (चाहें तो) — कुछ दर्जन MB। Archive के अंदर `.env`/`config.yaml`/keys को secret मानें।
+पूरा «post-root» backup (`post-root-backup.tar.gz` जैसा): बड़ी directories के बिना `.hermes` + `.termux` (चाहें तो) — कुछ दर्जन MB। Archive के अंदर `.env`/`config.yaml`/keys को secret मानें। नीचे वाला रोज़ का auto-backup secrets को जानबूझकर **शामिल नहीं** करता (`.env`, `*_key.txt`, `*_token.txt`) — इन्हें अलग रखें (password manager या encrypted archive)।
 
 PC से `adb exec-out su -c 'tar ...' > backup.tar.gz` से ले सकते हैं या `adb pull` से copy कर सकते हैं।
 
@@ -121,7 +125,7 @@ Hermes में no-agent task उदाहरण के लिए रोज़ 
 
 ### हमारा चालू ऑटो-बैकअप (tablet + PC + OneDrive)
 
-- **Tablet:** cron `daily-backup` (`id af38376cd2d6`) रोज़ **09:05 MSK** पर `~/.hermes/scripts/daily_backup.sh` चलाता है। शुरू में यह तुरंत Telegram पर «🗄️ Автобэкап Hermes: начал формирование бэкапа (DD.MM HH:MM)» भेजता है, फिर `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` बनाता है (mode 600; scripts, skills, plugins, `config.yaml`, `.env`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `api_server_key.txt`, `npu-active.conf`, `SOUL.md`; models/logs/images के बिना), आख़िरी 7 archives रखता है। सफल होने पर चुप; fail पर Telegram और `~/.hermes/logs/backup.log` में लिखता है।
-- **PC:** [`scripts/extra/backup_pull.py`](../../scripts/extra/backup_pull.py) ADB से tablet की नई archives `backup-20261217-post-root/tablet-autobackups/` (OneDrive folder) में खींचता है और आख़िरी archive की जाँच करता है (`tarfile`; `config.yaml`, `.env`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md` और non-zero data size)। tablet connected न हो तो चुपचाप code 0 से बाहर आ जाता है।
+- **Tablet:** cron `daily-backup` (`id af38376cd2d6`) रोज़ **09:05 MSK** पर `~/.hermes/scripts/daily_backup.sh` चलाता है। शुरू में यह तुरंत Telegram पर «🗄️ Автобэкап Hermes: начал формирование бэкапа (DD.MM HH:MM)» भेजता है, फिर `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` बनाता है (mode 600; scripts, skills, plugins, `memories`, `config.yaml`, `model_labels.json`, `cron/jobs.json`, `boot-runner.sh`, `npu-active.conf`, `SOUL.md`; models/logs/images और `*.bak*`/`__pycache__` के बिना), आख़िरी 7 archives रखता है। **Secrets शामिल नहीं:** `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt` archive में कभी नहीं जाते (archiving से पहले ownership Termux user पर set होती है)। सफल होने पर चुप; fail पर Telegram और `~/.hermes/logs/backup.log` में लिखता है।
+- **PC:** [`scripts/extra/backup_pull.py`](../../scripts/extra/backup_pull.py) ADB से tablet की नई archives `backup-20261217-post-root/tablet-autobackups/` (OneDrive folder) में खींचता है और आख़िरी archive की जाँच करता है (`tarfile`: `config.yaml`, `scripts/npu-helper.py`, `cron/jobs.json`, `SOUL.md`, non-zero data size, और secret files `.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt` की **अनुपस्थिति**; leak मिलने पर `SECRETS FOUND` और exit code 1)। tablet connected न हो तो चुपचाप code 0 से बाहर आ जाता है।
 - Windows Task Scheduler में task **`AstraAILabPullBackups`** रोज़ **10:00** पर (tablet backup के बाद) `backup_pull.py --dest ".../backup-20261217-post-root/tablet-autobackups"` चलाता है। हाथ से: `python scripts/extra/backup_pull.py --dest "<folder>"`.
-- 19.12.2026 को जाँचा: 2 archives खींचे गए, आख़िरी (`hermes-cfg-20261219-163901.tar.gz`) verification पास — 453 members, ~3.58 MB uncompressed, सभी ज़रूरी files मौजूद।
+- 19–20.12.2026 को जाँचा: `.env` वाले पुराने archives हटा दिए गए; नया archive `hermes-cfg-20261219-235149.tar.gz` (1,125,597 B, 621 members, ~3.62 MB uncompressed) `backup_pull.py` में पास हुआ — `verify: ... OK`, अंदर कोई secret नहीं; साफ़ directory में restore भी जाँचा गया (ज़रूरी files मौजूद, `.env` गायब) — देखें [12](12-scripts-runbook.md)।

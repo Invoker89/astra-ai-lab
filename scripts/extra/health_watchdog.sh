@@ -29,7 +29,11 @@ fi
 
 curl -s -m 4 http://127.0.0.1:8083/health 2>/dev/null | grep -q '"proxy": true' || problems="$problems vision-proxy"
 
-code=$(curl -s -m 8 -o /dev/null -w '%{http_code}' https://api.telegram.org/ 2>/dev/null)
+code=$(curl -s -m 8 --retry 2 --retry-delay 2 -o /dev/null -w '%{http_code}' https://api.telegram.org/ 2>/dev/null)
+if [ "$code" != "302" ]; then
+  sleep 3
+  code=$(curl -s -m 8 -o /dev/null -w '%{http_code}' https://api.telegram.org/ 2>/dev/null)
+fi
 [ "$code" = "302" ] || problems="$problems telegram-api($code)"
 
 if [ -n "$problems" ]; then

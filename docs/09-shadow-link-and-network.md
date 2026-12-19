@@ -59,6 +59,24 @@ curl -sS -m 6 -o /dev/null -w '%{http_code} %{time_total}s\n' https://api.telegr
 - Дополнительно пакет `io.github.ewenloy.byedpixtg` добавлен в AutoLaunch whitelist ZTE (`/data/system/autoLaunch.db`, `/data/system/autolaunch_cache`), но на ZTE фоновый `LinkNetBootReceiver` может блокироваться AutoLaunch — UI-фолбэк в `autostart.sh` надёжнее.
 - Проверено холодной перезагрузкой 19.12.2026: `tun0` поднялся, `api.telegram.org` → `302`, Telegram polling восстановился автоматически (`Connected to Telegram (polling mode)`).
 
+## VPN keeper (поддержание туннеля на планшете)
+
+- No-agent cron **vpn-keeper** (`id 440724478d57`, `*/5 * * * *`, скрипт [`scripts/extra/vpn_keeper.sh`](../scripts/extra/vpn_keeper.sh)) каждые 5 минут проверяет `tun0` и `https://api.telegram.org/` (ожидается `302`). При норме молчит и не занимает NPU.
+- При сбое пишет в `~/.hermes/logs/vpn_keeper.log` и ставит флаг `~/.hermes/.vpn_keeper_down`; если экран активен (`mWakefulness=Awake`), запускает `shadow_auto_connect.sh` (открывает Shadow Link и нажимает «Подключить»). На заблокированном экране UI не трогает и ждёт авто-восстановления.
+- После восстановления (`tun0` + `302`) удаляет флаг и отправляет в Telegram одно сообщение «✅ VPN/Telegram API снова в норме (ЧЧ:ММ)». Важно: пока VPN лежит, сообщения с планшета в Telegram не уходят — падение фиксирует ПК-монитор [`watch_tunnel.py`](../scripts/watch_tunnel.py) (локальный лог и снимок диагностики Shadow Link), а планшет сообщает о восстановлении.
+
+## Безопасность: ADB TCP 5555 только на loopback
+
+- На планшете `adbd` слушает TCP 5555 (`service.adb.tcp.port=5555`); helper использует `127.0.0.1:5555` для локальных `adb shell`-операций. Без фильтра порт был бы доступен из Wi-Fi и с других интерфейсов.
+- `autostart.sh` (при наличии root) добавляет правила, отбрасывающие входящие подключения к 5555 не с `lo`:
+  ```sh
+  iptables  -C INPUT ! -i lo -p tcp --dport 5555 -j DROP || iptables  -I INPUT 1 ! -i lo -p tcp --dport 5555 -j DROP
+  ip6tables -C INPUT ! -i lo -p tcp --dport 5555 -j DROP || ip6tables -I INPUT 1 ! -i lo -p tcp --dport 5555 -j DROP
+  ```
+  При этом `127.0.0.1:5555` (helper, `adb forward` с ПК по USB) продолжает работать.
+- Проверка: `su -c '/system/bin/iptables -S INPUT | grep 5555'` → правило `! -i lo ... --dport 5555 -j DROP` (аналогично `ip6tables -S INPUT`). Правила не сохраняются между перезагрузками — их заново ставит `autostart.sh` при каждом старте.
+- USB-отладка (`adb` по кабелю) не затрагивается. Не снимайте правило, пока helper'у нужен локальный ADB; для ПК используйте USB `adb forward`, а не сетевой ADB.
+
 ## Если хочется без Shadow Link
 
 Подойдёт любой способ, дающий стабильный HTTPS-доступ к `api.telegram.org` из Termux:

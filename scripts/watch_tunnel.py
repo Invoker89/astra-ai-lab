@@ -11,7 +11,7 @@
   HELPER_STATUS_URL   по умолчанию http://127.0.0.1:19120/status (adb forward tcp:19120 tcp:9120)
   SHADOW_LINK_DIAG    путь к диагностическому логу на устройстве
   WATCH_LOG           путь к локальному логу (по умолчанию рядом со скриптом)
-  WATCH_HOURS         сколько часов следить (по умолчанию 4)
+  WATCH_HOURS         сколько часов следить (по умолчанию 4; 0 = бесконечно)
 """
 import datetime
 import json
@@ -34,7 +34,10 @@ HOURS = float(os.environ.get("WATCH_HOURS", "4"))
 
 def log(msg: str) -> None:
     line = "[%s] %s" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg)
-    print(line, flush=True)
+    try:
+        print(line, flush=True)
+    except Exception:
+        pass
     try:
         with open(OUT, "a", encoding="utf-8") as f:
             f.write(line + "\n")
@@ -109,7 +112,7 @@ def main():
     last = None
     last_tun = None
     t0 = time.time()
-    while time.time() - t0 < HOURS * 3600:
+    while HOURS <= 0 or time.time() - t0 < HOURS * 3600:
         s = helper_status()
         if "_err" in s:
             key = ("helper_err", s["_err"][:60])

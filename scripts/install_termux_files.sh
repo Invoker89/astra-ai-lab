@@ -18,6 +18,7 @@ copy_file() {
   mkdir -p "$(dirname "$dst")"
   [ -f "$dst" ] && cp -f "$dst" "$dst.bak-$TS"
   cp -f "$src" "$dst"
+  sed -i 's/\r$//' "$dst" 2>/dev/null || true
 }
 
 copy_file scripts/npu-helper.py "$H/.hermes/scripts/npu-helper.py" 2>/dev/null || copy_file scripts/npu-helper.py "$H/scripts/npu-helper.py"
@@ -30,7 +31,8 @@ copy_file scripts/extra/vision-server.sh "$H/scripts/vision-server.sh"
 copy_file scripts/extra/health_watchdog.sh "$H/scripts/health_watchdog.sh"
 copy_file scripts/extra/morning_digest.sh "$H/scripts/morning_digest.sh"
 copy_file scripts/extra/daily_backup.sh "$H/scripts/daily_backup.sh"
-chmod 755 "$H/scripts/autostart.sh" "$H/scripts/shadow_auto_connect.sh" "$H/scripts/vision-server.sh" "$H/scripts/health_watchdog.sh" "$H/scripts/morning_digest.sh" "$H/scripts/daily_backup.sh" 2>/dev/null || true
+copy_file scripts/extra/vpn_keeper.sh "$H/scripts/vpn_keeper.sh"
+chmod 755 "$H/scripts/autostart.sh" "$H/scripts/shadow_auto_connect.sh" "$H/scripts/vision-server.sh" "$H/scripts/health_watchdog.sh" "$H/scripts/morning_digest.sh" "$H/scripts/daily_backup.sh" "$H/scripts/vpn_keeper.sh" 2>/dev/null || true
 copy_file scripts/model-control/model_control.py "$H/skills/model-control/model_control.py"
 copy_file scripts/model-control/SKILL.md "$H/skills/model-control/SKILL.md"
 copy_file scripts/plugin-local-sd/plugin.yaml "$H/plugins/image_gen/local-sd/plugin.yaml"

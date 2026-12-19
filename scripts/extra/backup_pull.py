@@ -46,15 +46,21 @@ def verify_latest(dest):
         print("verify: no archives in", dest)
         return False
     latest = files[-1]
-    expected = [".hermes/config.yaml", ".hermes/.env", ".hermes/scripts/npu-helper.py",
+    expected = [".hermes/config.yaml", ".hermes/scripts/npu-helper.py",
                 ".hermes/cron/jobs.json", ".hermes/SOUL.md"]
+    forbidden = [".hermes/.env", ".hermes/api_server_key.txt", ".hermes/hf_token.txt", ".hermes/dashboard_token.txt"]
     try:
         with tarfile.open(latest, "r:gz") as tf:
             names = set(tf.getnames())
             total = sum(m.size for m in tf.getmembers() if m.isfile())
-        missing = [e for e in expected if not any(n == e or n.endswith("/" + e.lstrip("./")) for n in names)]
-        ok = not missing
-        print("verify:", os.path.basename(latest), "members=%d bytes=%d" % (len(names), total), "OK" if ok else "MISSING=" + ",".join(missing))
+        norm = {n[2:] if n.startswith("./") else n for n in names}
+        missing = [e for e in expected if e not in norm and not any(n.endswith("/" + e) for n in norm)]
+        leaked = [e for e in forbidden if e in norm or any(n.endswith("/" + e) for n in norm)]
+        ok = (not missing) and (not leaked)
+        if leaked:
+            print("verify:", os.path.basename(latest), "SECRETS FOUND:", ",".join(leaked))
+        else:
+            print("verify:", os.path.basename(latest), "members=%d bytes=%d" % (len(names), total), "OK" if ok else "MISSING=" + ",".join(missing))
         return ok
     except Exception as e:
         print("verify: FAILED", type(e).__name__, str(e)[:200])

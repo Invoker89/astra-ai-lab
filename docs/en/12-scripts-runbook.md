@@ -134,7 +134,9 @@ After any changes to `.env`/`config.yaml`/plugins, use [`restart_gateway.py`](..
 | Reminder/notification | `echo "текст" \| hermes send -t telegram` or no-agent cron (`hermes cron create ... --script ... --no-agent --deliver telegram`) — see [06](06-cron-and-notifications.md) |
 | Check image generation | `curl 127.0.0.1:9120/sd/status`; from a PC `python scripts/extra/t_sd_api.py 512 512 "prompt"`; on error — `~/.hermes/logs/sd-gen-*.log` |
 | Check Vision | `curl 127.0.0.1:8083/v1/models`; test with `test_vision_tool.py` (in the Hermes venv) |
-| Tunnel monitoring (PC) | `adb forward tcp:19120 tcp:9120`, then `python scripts/watch_tunnel.py` (log `tunnel_watch.log`, diagnostic snapshots on failure) |
+| Tunnel monitoring (PC) | `adb forward tcp:19120 tcp:9120`, then `python scripts/watch_tunnel.py` (log `tunnel_watch.log`, diagnostic snapshots on failure; `WATCH_HOURS=0` runs forever, task `AstraAILabTunnelWatch`) |
+| One-command healthcheck | on the tablet: `python scripts/extra/healthcheck.py`; on a PC after `adb forward`: `python scripts/extra/healthcheck.py --pc` |
+| VPN keeper manually | `bash ~/.hermes/scripts/vpn_keeper.sh; echo rc=$?` (silent when healthy, log `~/.hermes/logs/vpn_keeper.log`; cron `vpn-keeper` every 5 min) |
 | Dial-over/Hermes API test | `python /data/local/tmp/chat_api.py "привет"` (or a path to a file with the prompt) |
 
 ## 4. Helper scripts and where they go
@@ -160,6 +162,9 @@ After any changes to `.env`/`config.yaml`/plugins, use [`restart_gateway.py`](..
 | [`scripts/extra/shadow_auto_connect.sh`](../../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, `su` for UI/tun0) | auto-connecting the Shadow Link VPN after reboot |
 | [`scripts/extra/pack-vk.sh`](../../scripts/extra/pack-vk.sh) | Termux (one-time) | `bash pack-vk.sh` | packing the turnip bundle `vk/` for SD |
 | [`scripts/extra/run-job.sh`](../../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | by the admin/helper | only for the experimental SD on the NPU |
+| [`scripts/extra/healthcheck.py`](../../scripts/extra/healthcheck.py) | Termux or PC | `python healthcheck.py` / `python healthcheck.py --pc` | quick check of the whole stack |
+| [`scripts/extra/vpn_keeper.sh`](../../scripts/extra/vpn_keeper.sh) | `~/.hermes/scripts/` | no-agent cron `vpn-keeper` (`*/5 * * * *`) | watch `tun0` + Telegram API, reconnect VPN |
+| [`scripts/extra/run_watch_tunnel.example.cmd`](../../scripts/extra/run_watch_tunnel.example.cmd) | PC (next to `watch_tunnel.py`) | Windows Task Scheduler / manually | persistent tunnel monitor (example launcher) |
 
 ## 5. Important cautions
 
@@ -168,3 +173,18 @@ After any changes to `.env`/`config.yaml`/plugins, use [`restart_gateway.py`](..
 - `bootloop_guard.py` requires a pre-prepared `safe_npu_active.conf` (for example, with GPT-OSS-20B) and a working ADB; keep it at hand before experiments.
 - Do not run two model switches or SD generation + SDXL at the same time as a Vision swap: the NPU is a single one, races and OOM are possible.
 - After an Android reboot without unlocking the screen, Termux's CE storage may be unavailable — `99-hermes-autostart.sh` waits for the unlock; check `/data/local/tmp/hermes-boot-service.log`.
+
+## 6. Verifying and Restoring from the Auto-Backup
+
+The archive `~/.hermes/backups/hermes-cfg-*.tar.gz` contains no secrets (`.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`). Restore test into a clean directory (Termux):
+
+```sh
+F=$(ls -t ~/.hermes/backups/hermes-cfg-*.tar.gz | head -1)
+T=$(mktemp -d)
+tar xzf "$F" -C "$T"
+ls "$T/.hermes/config.yaml" "$T/.hermes/SOUL.md" "$T/.hermes/scripts/npu-helper.py" "$T/.hermes/cron/jobs.json"
+find "$T/.hermes" -maxdepth 2 \( -name '.env' -o -name 'api_server_key.txt' -o -name 'hf_token.txt' -o -name 'dashboard_token.txt' \)   # must be empty
+rm -rf "$T"
+```
+
+On the PC: `python scripts/extra/backup_pull.py --dest "<folder>"` pulls new archives and prints `verify: <archive> members=... bytes=... OK` (or `SECRETS FOUND` / `MISSING=...` with exit code 1). After restoring the configs from the archive, put `.env`/keys back manually from secure storage. Verified 2026-12-20 on `hermes-cfg-20261219-235149.tar.gz` (621 members, ~3.62 MB uncompressed, no secrets, required files present).

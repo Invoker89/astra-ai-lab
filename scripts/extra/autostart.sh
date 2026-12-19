@@ -21,6 +21,13 @@ ROOT=0
 if [ -n "$SU" ] && "$SU" -c id 2>/dev/null | grep -q 'uid=0'; then ROOT=1; fi
 echo "root: $ROOT ($SU)"
 
+# 1a) Firewall: ADB TCP 5555 нужен helper'у только на loopback (127.0.0.1),
+# закрываем входящие подключения к нему из Wi-Fi/других интерфейсов.
+if [ "$ROOT" = "1" ]; then
+  "$SU" -c '/system/bin/iptables -C INPUT ! -i lo -p tcp --dport 5555 -j DROP 2>/dev/null || /system/bin/iptables -I INPUT 1 ! -i lo -p tcp --dport 5555 -j DROP; /system/bin/ip6tables -C INPUT ! -i lo -p tcp --dport 5555 -j DROP 2>/dev/null || /system/bin/ip6tables -I INPUT 1 ! -i lo -p tcp --dport 5555 -j DROP' 2>/dev/null
+  echo "firewall 5555: $("$SU" -c '/system/bin/iptables -S INPUT 2>/dev/null | grep -c "dport 5555"' 2>/dev/null) rule(s)"
+fi
+
 # 1b) Link NET VPN (Shadow Link) — автоподключение после перезагрузки
 # (через UI-кнопку LinkNet: BootReceiver блокируется AutoLaunch на этом устройстве)
 if [ "$ROOT" = "1" ] && [ -x "$HOME/.hermes/scripts/shadow_auto_connect.sh" ]; then

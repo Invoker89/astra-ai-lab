@@ -134,7 +134,9 @@ echo "Тест" | hermes send -t telegram
 | Напоминание/уведомление | `echo "текст" \| hermes send -t telegram` или no-agent cron (`hermes cron create ... --script ... --no-agent --deliver telegram`) — см. [06](06-cron-and-notifications.md) |
 | Проверить генерацию картинок | `curl 127.0.0.1:9120/sd/status`; с ПК `python scripts/extra/t_sd_api.py 512 512 "prompt"`; при ошибке — `~/.hermes/logs/sd-gen-*.log` |
 | Проверить Vision | `curl 127.0.0.1:8083/v1/models`; тест `test_vision_tool.py` (в Hermes venv) |
-| Наблюдение за туннелем (ПК) | `adb forward tcp:19120 tcp:9120`, затем `python scripts/watch_tunnel.py` (лог `tunnel_watch.log`, снимки диагностики при сбое) |
+| Наблюдение за туннелем (ПК) | `adb forward tcp:19120 tcp:9120`, затем `python scripts/watch_tunnel.py` (лог `tunnel_watch.log`, снимки диагностики при сбое; `WATCH_HOURS=0` — постоянно, задача `AstraAILabTunnelWatch`) |
+| Healthcheck одной командой | на планшете: `python scripts/extra/healthcheck.py`; на ПК после `adb forward`: `python scripts/extra/healthcheck.py --pc` |
+| VPN keeper вручную | `bash ~/.hermes/scripts/vpn_keeper.sh; echo rc=$?` (молчит при норме, лог `~/.hermes/logs/vpn_keeper.log`; cron `vpn-keeper` каждые 5 мин) |
 | Dial-over/тест Hermes API | `python /data/local/tmp/chat_api.py "привет"` (или путь к файлу с промптом) |
 
 ## 4. Вспомогательные скрипты и их место
@@ -160,6 +162,9 @@ echo "Тест" | hermes send -t telegram
 | [`scripts/extra/shadow_auto_connect.sh`](../scripts/extra/shadow_auto_connect.sh) | `~/.hermes/scripts/` | `autostart.sh` (Termux, `su` для UI/tun0) | автоподключение VPN Shadow Link после перезагрузки |
 | [`scripts/extra/pack-vk.sh`](../scripts/extra/pack-vk.sh) | Termux (одноразово) | `bash pack-vk.sh` | упаковка turnip-бандла `vk/` для SD |
 | [`scripts/extra/run-job.sh`](../scripts/extra/run-job.sh) | `/data/local/tmp/sd-hex/` | админом/helper'ом | только для экспериментального SD на NPU |
+| [`scripts/extra/healthcheck.py`](../scripts/extra/healthcheck.py) | Termux или ПК | `python healthcheck.py` / `python healthcheck.py --pc` | быстрая проверка всего стека |
+| [`scripts/extra/vpn_keeper.sh`](../scripts/extra/vpn_keeper.sh) | `~/.hermes/scripts/` | no-agent cron `vpn-keeper` (`*/5 * * * *`) | контроль `tun0` + Telegram API, переподключение VPN |
+| [`scripts/extra/run_watch_tunnel.example.cmd`](../scripts/extra/run_watch_tunnel.example.cmd) | ПК (рядом с `watch_tunnel.py`) | Планировщик Windows / вручную | постоянный монитор туннеля (пример лаунчера) |
 
 ## 5. Важные предостережения
 
@@ -168,3 +173,18 @@ echo "Тест" | hermes send -t telegram
 - `bootloop_guard.py` требует заранее подготовленный `safe_npu_active.conf` (например, с GPT-OSS-20B) и работающий ADB; держите его под рукой перед экспериментами.
 - Не запускайте два переключения модели или SD-генерацию + SDXL одновременно с Vision-свопом: NPU один, возможны гонки и OOM.
 - После перезагрузки Android без разблокировки экрана CE-хранилище Termux может быть недоступно — `99-hermes-autostart.sh` ждёт разблокировку; проверяйте `/data/local/tmp/hermes-boot-service.log`.
+
+## 6. Проверка и восстановление из автобэкапа
+
+Архив `~/.hermes/backups/hermes-cfg-*.tar.gz` не содержит секретов (`.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`). Проверка восстановления в чистый каталог (Termux):
+
+```sh
+F=$(ls -t ~/.hermes/backups/hermes-cfg-*.tar.gz | head -1)
+T=$(mktemp -d)
+tar xzf "$F" -C "$T"
+ls "$T/.hermes/config.yaml" "$T/.hermes/SOUL.md" "$T/.hermes/scripts/npu-helper.py" "$T/.hermes/cron/jobs.json"
+find "$T/.hermes" -maxdepth 2 \( -name '.env' -o -name 'api_server_key.txt' -o -name 'hf_token.txt' -o -name 'dashboard_token.txt' \)   # должно быть пусто
+rm -rf "$T"
+```
+
+На ПК: `python scripts/extra/backup_pull.py --dest "<папка>"` скачивает новые архивы и печатает `verify: <архив> members=... bytes=... OK` (или `SECRETS FOUND` / `MISSING=...` с кодом 1). Секреты `.env`/ключи после восстановления конфигов из архива нужно положить вручную из защищённого хранилища. Проверено 20.12.2026 на архиве `hermes-cfg-20261219-235149.tar.gz` (621 элемент, ~3.62 МБ, секретов нет, обязательные файлы на месте).
