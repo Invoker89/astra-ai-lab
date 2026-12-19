@@ -89,6 +89,16 @@ hermes cron cancel <job_id>    # остановить текущий запус�
 hermes cron remove <job_id>
 ```
 
+## Наши рабочие cron-задачи (установлены 19.12.2026)
+
+Скрипты лежат в `~/.hermes/scripts/`, копии-примеры — в `scripts/extra/` (`health_watchdog.sh`, `morning_digest.sh`, `daily_backup.sh`):
+
+- **health-watchdog** (`id 289d7574f340`, `every 15m`, no-agent): проверяет helper 9120 (`gateway=200`, `npu_health`, не идёт ли деплой), `/sd/status` (`ready`), vision-proxy 8083 (`"proxy": true`) и `https://api.telegram.org/` (ожидается `302`). Если всё хорошо — молчит; при проблеме шлёт `⚠️ Astra Lab watchdog ЧЧ:ММ: ...` в Telegram.
+- **morning-digest** (`id f1c21b969e97`, `0 9 * * *`, no-agent): утренняя сводка — активная модель и ctx, gateway/NPU, свободная RAM, готовность SD-моделей, число картинок в галерее, vision-прокси, доступность Telegram API; доставка в Telegram в 09:00 (МСК).
+- **daily-backup** (`id af38376cd2d6`, `30 3 * * *`, no-agent): локальный архив `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (scripts, skills, plugins, `config.yaml`, `.env`, `cron/jobs.json` и др.; права 600), хранит последние 7 архивов. При успехе молчит; при ошибке пишет в Telegram и `~/.hermes/logs/backup.log`.
+
+Проверка и управление: `hermes cron list`, `hermes cron runs <id>`, `hermes cron pause|resume|remove <id>`. Скрипты можно запускать вручную: `bash ~/.hermes/scripts/health_watchdog.sh` и т.д. `--timezone Europe/Moscow` в этой сборке может быть недоступен (нет tzdata в zoneinfo) — используется системный часовой пояс (UTC+3).
+
 ## Ограничения
 
 - Планировщик живёт внутри gateway: если gateway остановлен/упал, задачи не запускаются, пока он снова не поднимется. `cron.catch_up_missed`/`--catch-up` определяют поведение пропущенных запусков при возвращении.

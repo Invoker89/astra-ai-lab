@@ -89,6 +89,16 @@ hermes cron cancel <job_id>    # остановить текущий запус�
 hermes cron remove <job_id>
 ```
 
+## हमारी चालू cron jobs (19.12.2026 को लगाई गईं)
+
+Scripts `~/.hermes/scripts/` में रहते हैं; नमूना copies `scripts/extra/` में हैं (`health_watchdog.sh`, `morning_digest.sh`, `daily_backup.sh`):
+
+- **health-watchdog** (`id 289d7574f340`, `every 15m`, no-agent): helper 9120 (`gateway=200`, `npu_health`, कोई deploy न चल रहा हो), `/sd/status` (`ready`), vision-proxy 8083 (`"proxy": true`) और `https://api.telegram.org/` (302 अपेक्षित) जाँचता है। सब ठीक हो तो चुप रहता है; दिक्कत पर Telegram में `⚠️ Astra Lab watchdog HH:MM: ...` भेजता है।
+- **morning-digest** (`id f1c21b969e97`, `0 9 * * *`, no-agent): सुबह की summary — active model और ctx, gateway/NPU, खाली RAM, SD models की readiness, gallery में images की संख्या, vision proxy, Telegram API की पहुँच; 09:00 (MSK) पर Telegram में delivery।
+- **daily-backup** (`id af38376cd2d6`, `30 3 * * *`, no-agent): local archive `~/.hermes/backups/hermes-cfg-YYYYMMDD-HHMMSS.tar.gz` (scripts, skills, plugins, `config.yaml`, `.env`, `cron/jobs.json` आदि; mode 600), आख़िरी 7 archives रखता है। सफल होने पर चुप; fail पर Telegram और `~/.hermes/logs/backup.log` में लिखता है।
+
+देखें/बदलें: `hermes cron list`, `hermes cron runs <id>`, `hermes cron pause|resume|remove <id>`। Scripts हाथ से भी चला सकते हैं: `bash ~/.hermes/scripts/health_watchdog.sh` आदि। इस build में `--timezone Europe/Moscow` उपलब्ध नहीं हो सकता (zoneinfo में tzdata नहीं) — system timezone (UTC+3) इस्तेमाल होता है।
+
 ## सीमाएँ
 
 - Scheduler gateway के अंदर रहता है: अगर gateway बंद है/क्रैश हो गया है, तो tasks तब तक नहीं चलेंगे जब तक वह फिर से शुरू न हो। `cron.catch_up_missed`/`--catch-up` तय करते हैं कि लौटने पर miss हुए runs के साथ क्या होगा।

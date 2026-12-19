@@ -35,6 +35,11 @@ _SIZES = {
     "sd-turbo": {"landscape": (768, 512), "square": (512, 512), "portrait": (512, 768)},
     "sdxl": {"landscape": (768, 512), "square": (512, 512), "portrait": (512, 768)},
 }
+# HQ-режим (upscale=True): helper генерирует базу <=768 и апскейлит Real-ESRGAN x4 + LANCZOS
+_HQ_SIZES = {
+    "sd-turbo": {"landscape": (1024, 768), "square": (1024, 1024), "portrait": (768, 1024)},
+    "sdxl": {"landscape": (1536, 1024), "square": (1024, 1024), "portrait": (1024, 1536)},
+}
 
 
 def _http_json(url: str, body: Optional[dict] = None, timeout: float = 15.0) -> tuple[int, Any]:
@@ -90,7 +95,7 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
         }
 
     def capabilities(self) -> dict[str, Any]:
-        return {"modalities": ["text"], "max_reference_images": 0}
+        return {"modalities": ["text"], "max_reference_images": 0, "supports_upscale": True}
 
     def is_available(self) -> bool:
         try:
@@ -143,7 +148,9 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
                 "Локальная модель %s не готова: проверьте файлы в ~/.hermes/sd и npu-helper." % model_id,
                 "provider_unavailable",
             )
-        width, height = _SIZES[model_id][aspect]
+        want_upscale = bool(kwargs.get("upscale"))
+        sizes = _HQ_SIZES[model_id] if want_upscale else _SIZES[model_id]
+        width, height = sizes[aspect]
         body = {
             "prompt": prompt.strip()[:1500],
             "width": width,
@@ -165,7 +172,7 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
             return fail("npu-helper отклонил генерацию (HTTP %s): %s" % (status, detail), "provider_error")
         job = _as_dict(resp.get("job")) or _as_dict(resp)
         jid = str(job.get("id") or "")
-        deadline = time.time() + 480.0
+        deadline = time.time() + (900.0 if want_upscale else 480.0)
         last = job
         while time.time() < deadline:
             try:
@@ -191,6 +198,7 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
                     "steps": job.get("steps"),
                     "message": job.get("message") or "",
                     "local_provider": True,
+                    "upscaled": bool(want_upscale),
                 }
                 return success_response(
                     image=path, model=model_id, prompt=prompt, aspect_ratio=aspect,
@@ -200,8 +208,8 @@ class LocalSDImageGenProvider(StaticImageGenProvider):
                 return fail(str(job.get("error") or job.get("message") or "ошибка генерации"), "provider_error")
             time.sleep(1.5)
         return fail(
-            "Таймаут ожидания генерации (480 с); последний этап: %s %s%%" % (
-                last.get("stage"), last.get("percent")),
+            "Таймаут ожидания генерации (%d с); последний этап: %s %s%%" % (
+                int(900 if want_upscale else 480), last.get("stage"), last.get("percent")),
             "timeout",
         )
 

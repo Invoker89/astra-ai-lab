@@ -151,7 +151,7 @@ How the plugin works:
 
 - `provider_id = local-sd`, catalog models: `sd-turbo` (default) and `sdxl`; the choice is made via `image_gen.model` in `config.yaml` (or the `model` argument, if the tool passes it).
 - `is_available()` queries `http://127.0.0.1:9120/sd/status` and returns `True` only if at least one model is ready. While no models are available, the `image_generate` tool is hidden from the agent's schema; after installing the models, restart the gateway.
-- `generate(prompt, aspect_ratio)`: sizes `landscape` 768×512, `square` 512×512, `portrait` 512×768; POST `/sd/generate`; polls `/sd/status` every 1.5 s (timeout 480 s); on completion returns `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., ...}`.
+- `generate(prompt, aspect_ratio, *, model=..., upscale=...)`: base sizes are `landscape` 768×512, `square` 512×512, `portrait` 512×768. With `upscale=True` (the `image_generate` tool receives an `upscale` parameter because `capabilities()` declares `supports_upscale: True`): `sd-turbo` — 1024×768 / 1024×1024 / 768×1024, `sdxl` — 1536×1024 / 1024×1024 / 1024×1536 (the helper generates a base ≤768 and runs Real-ESRGAN ×4 + LANCZOS; plugin timeout 900 s). POST `/sd/generate`; polls `/sd/status` every 1.5 s; on completion returns `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., "width": ..., "height": ..., "upscaled": ..., ...}`.
 - Images with a reference (`image_url`/`reference_image_urls`) and editing are **not supported** — the plugin will return `modality_unsupported`. Text-to-image only.
 - The plugin uses a private import, `plugins.image_gen._common.StaticImageGenProvider` (the Hermes validator flags this with a warning, but the plugin passes validation and works on v0.23.6).
 
@@ -174,6 +174,8 @@ Verified after restoring the SD stack on **2026-12-19** (Adreno 830, turnip; SDX
 - **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; after generation the helper reports GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB.
 - **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; dispatched via `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 in 80.6 s, file in `~/.hermes/images/`.
 - **Agent end-to-end (via Hermes API 8642)**: on request, GPT-OSS-20B called `image_generate` and produced `img_20261219_152037_bc7d.png` (512×512, 554,191 bytes) in 52.9 s; the full agent response took 168.1 s (including reasoning/tool call).
+- **HQ via the plugin (`upscale=True`)**: `image_generate` (local-sd, sd-turbo, square) → 1024×1024 in **227.5 s**, `img_20261219_153114_996b.png` 1,599,270 bytes, `upscaled: true`; visually verified (fox in autumn leaves).
+- **Experimental NPU modes (after restore)**: `npu-turbo` 512×512 — **113.7 s** (`img_20261219_153512_eddf.png` 625,824 bytes), `npu-sdxl` 512×768 — **166.4 s** (`img_20261219_153712_3225.png` 881,749 bytes), both `npu_restarted: true`; they work but are slower than the GPU mode (61.7 s / 136.4 s).
 - SHA-256 of both models verified against the HuggingFace API (LFS): match.
 
 Historical benchmarks (before the reset): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s.

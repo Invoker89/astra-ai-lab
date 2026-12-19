@@ -151,7 +151,7 @@ Plugin कैसे काम करता है:
 
 - `provider_id = local-sd`, catalog के models: `sd-turbo` (default) और `sdxl`; चुनाव `config.yaml` में `image_gen.model` से (या `model` argument, अगर tool उसे pass करे)।
 - `is_available()` `http://127.0.0.1:9120/sd/status` को poll करता है और `True` सिर्फ़ तब लौटाता है जब कम से कम एक model ready हो। जब तक models नहीं हैं, `image_generate` tool agent के schema से छिपा रहता है; models install करने के बाद gateway restart करें।
-- `generate(prompt, aspect_ratio)`: sizes `landscape` 768×512, `square` 512×512, `portrait` 512×768; POST `/sd/generate`; हर 1.5 s में `/sd/status` poll (timeout 480 s); पूरा होने पर लौटाता है `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., ...}`।
+- `generate(prompt, aspect_ratio, *, model=..., upscale=...)`: base sizes — `landscape` 768×512, `square` 512×512, `portrait` 512×768। `upscale=True` के साथ (`image_generate` tool को `upscale` parameter मिलता है क्योंकि `capabilities()` में `supports_upscale: True` है): `sd-turbo` — 1024×768 / 1024×1024 / 768×1024, `sdxl` — 1536×1024 / 1024×1024 / 1024×1536 (helper ≤768 base बनाता है और Real-ESRGAN ×4 + LANCZOS करता है; plugin timeout 900 s)। POST `/sd/generate`; हर 1.5 s में `/sd/status` poll; पूरा होने पर लौटाता है `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., "width": ..., "height": ..., "upscaled": ..., ...}`।
 - Reference वाली images (`image_url`/`reference_image_urls`) और editing **supported नहीं** हैं — plugin `modality_unsupported` लौटाएगा। सिर्फ़ text-to-image।
 - Plugin private import `plugins.image_gen._common.StaticImageGenProvider` इस्तेमाल करता है (Hermes validator इसे warning के रूप में mark करता है, पर plugin validation पास करता है और v0.23.6 पर काम करता है)।
 
@@ -174,6 +174,8 @@ SD stack बहाल करने के बाद **19.12.2026** को जा
 - **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; generation के बाद helper: GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB।
 - **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; `registry.dispatch("image_generate", ...)` से call — `success: true`, 768×512, 80.6 s, file `~/.hermes/images/` में।
 - **Agent end-to-end (Hermes API 8642 के ज़रिए)**: request पर GPT-OSS-20B ने `image_generate` call किया और `img_20261219_152037_bc7d.png` (512×512, 554,191 bytes) 52.9 s में बनाया; पूरा agent जवाब 168.1 s लिया (reasoning/tool call सहित)।
+- **Plugin के ज़रिए HQ (`upscale=True`)**: `image_generate` (local-sd, sd-turbo, square) → 1024×1024, **227.5 s**, `img_20261219_153114_996b.png` 1,599,270 bytes, `upscaled: true`; आँखों से जाँचा (पतझड़ की पत्तियों में लोमड़ी)।
+- **Experimental NPU modes (restore के बाद)**: `npu-turbo` 512×512 — **113.7 s** (`img_20261219_153512_eddf.png` 625,824 bytes), `npu-sdxl` 512×768 — **166.4 s** (`img_20261219_153712_3225.png` 881,749 bytes), दोनों `npu_restarted: true`; काम करते हैं पर GPU mode (61.7 s / 136.4 s) से धीमे हैं।
 - दोनों models का SHA-256 HuggingFace API (LFS) से मिलान किया: match।
 
 पुराने अनुमान (reset से पहले): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s।

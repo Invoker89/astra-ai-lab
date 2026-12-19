@@ -151,7 +151,7 @@ hermes plugins validate ~/.hermes/plugins/image_gen/local-sd
 
 - `provider_id = local-sd`, модели каталога: `sd-turbo` (по умолчанию) и `sdxl`; выбор — через `image_gen.model` в `config.yaml` (или аргумент `model`, если его передаст инструмент).
 - `is_available()` опрашивает `http://127.0.0.1:9120/sd/status` и возвращает `True`, только если есть хотя бы одна готовая модель. Пока моделей нет, инструмент `image_generate` скрыт из схемы агента; после установки моделей перезапустите gateway.
-- `generate(prompt, aspect_ratio)`: размеры `landscape` 768×512, `square` 512×512, `portrait` 512×768; POST `/sd/generate`; опрос `/sd/status` каждые 1.5 с (таймаут 480 с); по завершении возвращает `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., ...}`.
+- `generate(prompt, aspect_ratio, *, model=..., upscale=...)`: базовые размеры — `landscape` 768×512, `square` 512×512, `portrait` 512×768. При `upscale=True` (инструмент `image_generate` получает параметр `upscale`, т.к. `capabilities()` заявляет `supports_upscale: True`): `sd-turbo` — 1024×768 / 1024×1024 / 768×1024, `sdxl` — 1536×1024 / 1024×1024 / 1024×1536 (helper генерирует базу ≤768 и делает Real-ESRGAN ×4 + LANCZOS; таймаут плагина 900 с). POST `/sd/generate`; опрос `/sd/status` каждые 1.5 с; по завершении возвращает `{"success": true, "image": "/data/data/com.termux/files/home/.hermes/images/img_....png", "model": ..., "prompt": ..., "aspect_ratio": ..., "provider": "local-sd", "seconds": ..., "width": ..., "height": ..., "upscaled": ..., ...}`.
 - Изображения с референсом (`image_url`/`reference_image_urls`) и редактирование **не поддерживаются** — плагин вернёт `modality_unsupported`. Только текст-в-картинку.
 - Плагин использует приватный импорт `plugins.image_gen._common.StaticImageGenProvider` (валидатор Hermes помечает это предупреждением, но плагин проходит проверку и работает на v0.23.6).
 
@@ -174,6 +174,8 @@ export HERMES_HOME=/data/data/com.termux/files/home/.hermes
 - **SDXL-Turbo 512×768, 4 шага: 136.4 с**, PNG 852 136 Б, `npu_restarted: true`; после генерации helper: активна GPT-OSS-20B, gateway 200, NPU healthy, MemAvailable ~5.5 ГБ.
 - **Плагин `local-sd` (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; вызов через `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 за 80.6 с, файл в `~/.hermes/images/`.
 - **Агент end-to-end (через Hermes API 8642)**: GPT-OSS-20B по запросу вызвал `image_generate`, сгенерировал `img_20261219_152037_bc7d.png` (512×512, 554 191 Б) за 52.9 с; полный ответ агента — 168.1 с (включая размышления/вызов инструмента).
+- **HQ через плагин (`upscale=True`)**: `image_generate` (local-sd, sd-turbo, square) → 1024×1024 за **227.5 с**, `img_20261219_153114_996b.png` 1 599 270 Б, `upscaled: true`; визуально проверено (лиса в осенних листьях).
+- **Экспериментальные NPU-режимы (после восстановления)**: `npu-turbo` 512×512 — **113.7 с** (`img_20261219_153512_eddf.png` 625 824 Б), `npu-sdxl` 512×768 — **166.4 с** (`img_20261219_153712_3225.png` 881 749 Б), оба `npu_restarted: true`; работают, но медленнее GPU-режима (61.7 с / 136.4 с).
 - SHA-256 обеих моделей сверены с HuggingFace API (LFS): совпадают.
 
 Исторические ориентиры (до сброса): SD-Turbo 512×512 ~37–42 с; SDXL 512×768 ~107–137 с; SD-Turbo HQ 1024×1024 ~240 с.
