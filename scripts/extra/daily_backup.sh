@@ -9,6 +9,8 @@ LOG="$HOME/.hermes/logs/backup.log"
 mkdir -p "$D" "$(dirname "$LOG")"
 chmod 700 "$D"
 F="$D/hermes-cfg-$(date +%Y%m%d-%H%M%S).tar.gz"
+# Мгновенное уведомление о старте (cron stdout доставляется только после завершения скрипта)
+timeout 25 hermes send -t telegram "🗄️ Автобэкап Hermes: начал формирование бэкапа ($(date '+%d.%m %H:%M'))." >/dev/null 2>&1 || true
 cd "$HOME" || exit 1
 if tar czf "$F" \
   --exclude='.hermes/models' --exclude='.hermes/vision' --exclude='.hermes/llama-cpu' \
