@@ -1036,6 +1036,34 @@ NPU_MODELS_DIR = NPU_DIR + "/models"
 NPU_OUT_DIR = NPU_DIR + "/out"
 SD_ESRGAN = HOME + "/.hermes/sd/RealESRGAN_x4plus.pth"
 SD_ESRGAN_TILE = 128
+SD_EDIT_MODELS = {
+    "instruct": {
+        "name": "InstructPix2Pix (SD1.5)",
+        "file": HOME + "/.hermes/sd/instruct_pix2pix_fp16.safetensors",
+        "kind": "ip2p",
+    },
+    "inpaint": {
+        "name": "SD1.5 Inpainting",
+        "file": HOME + "/.hermes/sd/sd15_inpainting.safetensors",
+        "kind": "inpaint",
+    },
+}
+EDIT_MARK_COLORS = {
+    "magenta": (255, 0, 255),
+    "pink": (255, 105, 180),
+    "red": (255, 0, 0),
+    "green": (0, 255, 0),
+    "blue": (0, 0, 255),
+    "yellow": (255, 255, 0),
+    "orange": (255, 140, 0),
+}
+EDIT_ALLOWED_ROOTS = [
+    HOME + "/.hermes/cache/images",
+    HOME + "/.hermes/images",
+    HOME + "/.hermes/cache/documents",
+    HOME + "/tmp",
+    HOME + "/.hermes/tmp",
+]
 DIRECT_MAX = 768
 IMG_DIR = HOME + "/.hermes/images"
 IMG_LOCK = threading.Lock()
@@ -1465,6 +1493,363 @@ def start_image_job(body):
         threading.Thread(target=run_image_job,
                          args=(jid, prompt, width, height, steps, seed, out_name, model_id, base_w, base_h, upscale),
                          daemon=True).start()
+    return snap
+
+
+def sd_edit_models_info():
+    return [{"id": k, "name": v["name"], "ready": os.path.isfile(v["file"])} for k, v in SD_EDIT_MODELS.items()]
+
+
+def _edit_resolve_path(p):
+    p = os.path.realpath(str(p or "").strip())
+    if not p or not os.path.isfile(p):
+        return ""
+    for root in EDIT_ALLOWED_ROOTS:
+        try:
+            rr = os.path.realpath(root)
+            if os.path.commonpath([p, rr]) == rr:
+                return p
+        except Exception:
+            pass
+    return ""
+
+
+def _edit_color_list(spec):
+    if isinstance(spec, (list, tuple)):
+        items = [str(x).strip().lower() for x in spec if str(x).strip()]
+    else:
+        items = [x.strip().lower() for x in re.split(r"[,;\s]+", str(spec or "")) if x.strip()]
+    if not items or items == ["auto"]:
+        items = ["magenta"]
+    colors = []
+    for it in items:
+        if it.startswith("#") and len(it) in (4, 7):
+            h = it[1:]
+            if len(h) == 3:
+                h = "".join(c * 2 for c in h)
+            try:
+                colors.append((int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)))
+                continue
+            except Exception:
+                pass
+        if it in EDIT_MARK_COLORS:
+            colors.append(EDIT_MARK_COLORS[it])
+    return colors
+
+
+def _edit_build_mask(src_path, work_size, mask_spec):
+    """Строит маску (L, 255 = область перерисовки) в размере work_size. Возвращает PIL.Image или None."""
+    from PIL import Image, ImageChops, ImageFilter, ImageDraw
+    spec = mask_spec if isinstance(mask_spec, dict) else {}
+    mask = None
+    if spec.get("path"):
+        mp = _edit_resolve_path(spec.get("path"))
+        if not mp:
+            raise ValueError("mask_path не найден или вне разрешённых папок")
+        m = Image.open(mp).convert("L").resize(work_size, Image.LANCZOS)
+        mask = m.point(lambda v: 255 if v > 96 else 0)
+    rects = spec.get("rects")
+    if rects:
+        if mask is None:
+            mask = Image.new("L", work_size, 0)
+        try:
+            with Image.open(src_path) as oim:
+                ow, oh = oim.size
+        except Exception:
+            ow, oh = work_size
+        drw = ImageDraw.Draw(mask)
+        W, H = work_size
+        for r in rects:
+            try:
+                x0, y0, x1, y1 = [float(v) for v in r[:4]]
+            except Exception:
+                continue
+            if max(x0, y0, x1, y1) <= 1.5:
+                x0 *= W; x1 *= W; y0 *= H; y1 *= H
+            else:
+                x0 = x0 * W / max(1, ow); x1 = x1 * W / max(1, ow)
+                y0 = y0 * H / max(1, oh); y1 = y1 * H / max(1, oh)
+            if x1 < x0:
+                x0, x1 = x1, x0
+            if y1 < y0:
+                y0, y1 = y1, y0
+            drw.rectangle([int(x0), int(y0), int(x1), int(y1)], fill=255)
+    has_color = bool(spec.get("color")) or ("color" in spec and spec.get("color") is not None) or (mask is None and not spec.get("no_color"))
+    if has_color:
+        colors = _edit_color_list(spec.get("color") if spec.get("color") else "magenta")
+        if colors:
+            try:
+                tol = int(spec.get("tolerance") or 80)
+            except Exception:
+                tol = 80
+            tol = max(20, min(160, tol))
+            with Image.open(src_path) as oim:
+                rgb = oim.convert("RGB")
+                channels = rgb.split()
+                cmask = Image.new("L", rgb.size, 0)
+                for c in colors:
+                    d = None
+                    for ch, cval in zip(channels, c):
+                        dd = ImageChops.difference(ch, Image.new("L", rgb.size, cval))
+                        d = dd if d is None else ImageChops.lighter(d, dd)
+                    m = d.point(lambda v, _t=tol: 255 if v <= _t else 0)
+                    cmask = ImageChops.lighter(cmask, m)
+                cmask = cmask.filter(ImageFilter.MaxFilter(9))
+                if cmask.size != tuple(work_size):
+                    cmask = cmask.resize(tuple(work_size), Image.LANCZOS)
+                cmask = cmask.point(lambda v: 255 if v > 30 else 0)
+                cmask = cmask.filter(ImageFilter.MaxFilter(5))
+                mask = cmask if mask is None else ImageChops.lighter(mask, cmask)
+    if mask is None:
+        return None
+    mask = mask.filter(ImageFilter.MaxFilter(9))
+    mask = mask.filter(ImageFilter.GaussianBlur(1.5))
+    if mask.getextrema()[1] == 0:
+        return None
+    return mask
+
+
+def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upscale, mask_spec, steps, seed,
+                 strength, cfg_scale, img_cfg_scale):
+    m = SD_EDIT_MODELS.get(model_id) or SD_EDIT_MODELS["instruct"]
+    os.makedirs(IMG_DIR, exist_ok=True)
+    os.makedirs(LOG_DIR, exist_ok=True)
+    try:
+        os.makedirs(HOME + "/tmp", exist_ok=True)
+    except Exception:
+        pass
+    ENV["TMPDIR"] = HOME + "/tmp"
+    log_path = LOG_DIR + "/sd-edit-" + jid + ".log"
+    out_path = os.path.join(IMG_DIR, out_name)
+    work_in = os.path.join(IMG_DIR, "._edit_%s_in.png" % jid)
+    work_mask = os.path.join(IMG_DIR, "._edit_%s_mask.png" % jid)
+    base_out = os.path.join(IMG_DIR, "._edit_%s_base.png" % jid)
+    x4_out = os.path.join(IMG_DIR, "._edit_%s_x4.png" % jid)
+    up_log = log_path + ".up"
+    sd_env = dict(ENV)
+    sd_env["LD_LIBRARY_PATH"] = SD_VK_DIR + os.pathsep + PREFIX + "/lib"
+    sd_env["VK_ICD_FILENAMES"] = SD_ICD
+    sd_env["VK_DRIVER_FILES"] = SD_ICD
+    t0 = time.time()
+    proc = None
+    ok = False
+    err = None
+    final_w = final_h = 0
+    gw = gh = 512
+    try:
+        from PIL import Image
+        with Image.open(src_path) as oim:
+            orig_w, orig_h = oim.size
+            rgb = oim.convert("RGB")
+            gw, gh = _edit_work_dims(orig_w, orig_h)
+            work = rgb.resize((gw, gh), Image.LANCZOS)
+            work.save(work_in, "PNG")
+        mask_img = _edit_build_mask(src_path, (gw, gh), mask_spec)
+        if mask_img is not None:
+            mask_img.save(work_mask, "PNG")
+        if do_upscale:
+            s = min(1.0, 2048.0 / max(orig_w, orig_h))
+            final_w = max(64, int(round(orig_w * s)))
+            final_h = max(64, int(round(orig_h * s)))
+        else:
+            final_w, final_h = gw, gh
+        cmd = [SD_BIN, "-m", m["file"], "-p", prompt, "--steps", str(steps),
+               "--cfg-scale", "%.2f" % cfg_scale, "--img-cfg-scale", "%.2f" % img_cfg_scale,
+               "--sampling-method", "euler_a", "--scheduler", "karras",
+               "-W", str(gw), "-H", str(gh), "-s", str(seed), "--vae-tiling",
+               "--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
+        if neg_prompt:
+            cmd += ["-n", neg_prompt]
+        if mask_img is not None:
+            cmd += ["-i", work_in, "--mask", work_mask, "--strength", "%.2f" % strength]
+        else:
+            cmd += ["-r", work_in]
+        cmd += ["-o", base_out]
+        with open(log_path, "wb") as lf:
+            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=IMG_DIR, env=sd_env)
+            last_poll = 0.0
+            while proc.poll() is None:
+                time.sleep(0.4)
+                if time.time() - last_poll < 1.0:
+                    continue
+                last_poll = time.time()
+                if time.time() - t0 > 900:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+                    break
+                try:
+                    with open(log_path, "rb") as rf:
+                        rf.seek(0, os.SEEK_END)
+                        size = rf.tell()
+                        rf.seek(max(0, size - 6000))
+                        tailtxt = rf.read().decode("utf-8", "replace").replace("\r", "\n")
+                    mm_ = None
+                    for mm in re.finditer(r"(\d+)/(\d+)\s*-\s*[\d.]+s/it", tailtxt):
+                        mm_ = mm
+                    if mm_:
+                        tot = max(1, int(mm_.group(2)))
+                        cur = int(mm_.group(1))
+                        pct = 8 + int((80 if do_upscale else 88) * cur / tot)
+                        _img_upd(percent=min(90, max(6, pct)),
+                                 message="Редактирую: шаг %s из %s" % (cur, tot))
+                    elif "loading" in tailtxt.lower() and img_job_info().get("percent", 0) < 8:
+                        _img_upd(percent=5, message="Загружаю модель…")
+                except Exception:
+                    pass
+        rc = proc.returncode if proc is not None else -1
+        if rc == 0 and os.path.isfile(base_out) and os.path.getsize(base_out) > 1000:
+            ok = True
+        else:
+            err = _sd_log_error(log_path, rc)
+        if ok and do_upscale:
+            _img_upd(percent=93, message="Апскейл Real-ESRGAN ×4 → %d×%d…" % (final_w, final_h))
+            up_cmd = [SD_BIN, "-M", "upscale", "--upscale-model", SD_ESRGAN,
+                      "--upscale-tile-size", str(SD_ESRGAN_TILE), "-i", base_out, "-o", x4_out]
+            with open(up_log, "wb") as ulf:
+                up_rc = subprocess.call(up_cmd, stdout=ulf, stderr=subprocess.STDOUT, cwd=IMG_DIR, env=sd_env)
+            if up_rc == 0 and os.path.isfile(x4_out) and os.path.getsize(x4_out) > 1000:
+                _img_upd(percent=98, message="Уменьшаю до %d×%d…" % (final_w, final_h))
+                try:
+                    im = Image.open(x4_out).convert("RGB").resize((final_w, final_h), Image.LANCZOS)
+                    im.save(out_path, "PNG")
+                except Exception as e:
+                    ok = False
+                    err = "ресайз не удался: " + str(e)[:200]
+                else:
+                    ok = os.path.isfile(out_path) and os.path.getsize(out_path) > 1000
+                    if not ok:
+                        err = "не удалось сохранить итоговое изображение"
+            else:
+                ok = False
+                err = _sd_log_error(up_log, up_rc)
+        elif ok:
+            im = Image.open(base_out).convert("RGB")
+            final_w, final_h = im.size
+            im.save(out_path, "PNG")
+            ok = os.path.isfile(out_path) and os.path.getsize(out_path) > 1000
+    except Exception as e:
+        ok = False
+        err = str(e)[:300]
+    finally:
+        for p in (work_in, work_mask, base_out, x4_out):
+            try:
+                if p and os.path.exists(p):
+                    os.remove(p)
+            except Exception:
+                pass
+    elapsed = round(time.time() - t0, 1)
+    if ok:
+        _img_upd(stage="done", percent=100, file=out_name, seconds=elapsed, width=final_w, height=final_h,
+                 upscale=(2 if do_upscale else 1), base_width=gw, base_height=gh, npu_restarted=None,
+                 message="Готово за %.1f с%s" % (elapsed, " · HQ (Real-ESRGAN)" if do_upscale else ""))
+    else:
+        err = err or "неизвестная ошибка"
+        _img_upd(stage="error", error=err, message="Ошибка редактирования: " + err[:240], seconds=elapsed, npu_restarted=None)
+
+
+def _edit_work_dims(ow, oh):
+    """Ближайшая к исходной пропорции пара размеров, кратная 64, площадью ~512×576."""
+    ratio = float(ow) / max(1.0, float(oh))
+    target_area = 512.0 * 576.0
+    best = None
+    for gw in range(256, 641, 64):
+        for gh in range(256, 641, 64):
+            r = gw / float(gh)
+            score = abs(math.log(r / ratio)) * 14.0 + abs(math.log((gw * gh) / target_area)) * 0.6
+            if best is None or score < best[0]:
+                best = (score, gw, gh)
+    return best[1], best[2]
+
+
+def start_edit_job(body):
+    prompt = str(body.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("не указан prompt (что изменить на фото)")
+    prompt = prompt[:1500]
+    neg_prompt = str(body.get("negative_prompt") or body.get("negative") or "").strip()[:600]
+    src_path = _edit_resolve_path(body.get("image") or body.get("path") or "")
+    if not src_path:
+        raise ValueError("image не найден или вне разрешённых папок (~/.hermes/cache/images, ~/.hermes/images)")
+    try:
+        from PIL import Image
+        with Image.open(src_path) as im:
+            im.verify()
+    except Exception as e:
+        raise ValueError("не удалось открыть изображение: " + str(e)[:120])
+    mask_spec = body.get("mask") if isinstance(body.get("mask"), dict) else {}
+    if not mask_spec:
+        mk = {}
+        for k in ("mask_color", "mask_rects", "mask_path", "mask_tolerance"):
+            if body.get(k) is not None:
+                mk[k[5:]] = body.get(k)
+        if mk:
+            mask_spec = mk
+    wants_mask = bool(mask_spec.get("path") or mask_spec.get("rects") or mask_spec.get("color") is not None)
+    model_id = str(body.get("model") or ("inpaint" if wants_mask else "instruct")).strip().lower()
+    aliases = {"ip2p": "instruct", "pix2pix": "instruct", "instruct-pix2pix": "instruct",
+               "instruct_pix2pix": "instruct", "sd15-inpaint": "inpaint", "sd-inpaint": "inpaint",
+               "inpainting": "inpaint"}
+    model_id = aliases.get(model_id, model_id)
+    if model_id not in SD_EDIT_MODELS:
+        raise ValueError("неизвестная модель редактирования: " + model_id)
+    m = SD_EDIT_MODELS[model_id]
+    if not os.path.isfile(m["file"]):
+        raise RuntimeError("Модель %s не найдена на планшете (%s)" % (m["name"], os.path.basename(m["file"])))
+    if model_id == "inpaint" and not wants_mask:
+        raise ValueError("для inpainting нужна маска (mask.color / mask.rects / mask.path)")
+    try:
+        steps = int(body.get("steps") or 20)
+    except Exception:
+        steps = 20
+    steps = max(4, min(60, steps))
+    try:
+        seed = int(body.get("seed") if body.get("seed") is not None else -1)
+    except Exception:
+        seed = -1
+    try:
+        strength = float(body.get("strength") if body.get("strength") is not None else 0.85)
+    except Exception:
+        strength = 0.85
+    strength = max(0.15, min(1.0, strength))
+    try:
+        cfg_scale = float(body.get("cfg_scale") if body.get("cfg_scale") is not None else 7.5)
+    except Exception:
+        cfg_scale = 7.5
+    default_img_cfg = 1.5 if model_id == "instruct" else 1.0
+    try:
+        img_cfg_scale = float(body.get("img_cfg_scale") if body.get("img_cfg_scale") is not None else default_img_cfg)
+    except Exception:
+        img_cfg_scale = default_img_cfg
+    do_upscale = body.get("upscale", True)
+    if isinstance(do_upscale, str):
+        do_upscale = do_upscale.strip().lower() not in ("0", "false", "no", "off")
+    do_upscale = bool(do_upscale)
+    if do_upscale and not os.path.isfile(SD_ESRGAN):
+        raise RuntimeError("Апскейлер Real-ESRGAN не найден")
+    with IMG_LOCK:
+        if IMG_JOB.get("stage") == "generating":
+            raise RuntimeError("Уже идёт генерация/редактирование")
+        jid = uuid.uuid4().hex[:8]
+        out_name = "edit_%s_%s.png" % (time.strftime("%Y%m%d_%H%M%S"), jid[:4])
+        try:
+            from PIL import Image
+            with Image.open(src_path) as im:
+                ow, oh = im.size
+        except Exception:
+            ow, oh = 512, 512
+        IMG_JOB.update({"id": jid, "stage": "generating", "prompt": prompt, "percent": 2,
+                        "message": "Готовлю изображение…", "file": "", "error": "", "started_at": time.time(),
+                        "updated_at": time.time(), "seconds": 0, "width": ow, "height": oh,
+                        "steps": steps, "seed": seed, "model": model_id, "model_name": m["name"],
+                        "npu_restarted": None, "base_width": ow, "base_height": oh,
+                        "upscale": 2 if do_upscale else 1, "mode": "edit"})
+        snap = copy.deepcopy(IMG_JOB)
+    threading.Thread(target=run_edit_job,
+                     args=(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upscale, mask_spec,
+                           steps, seed, strength, cfg_scale, img_cfg_scale),
+                     daemon=True).start()
     return snap
 
 
@@ -2429,6 +2814,7 @@ class Handler(BaseHTTPRequestHandler):
             job = img_job_info()
             self._send(200, {"job": job, "images": list_images(), "ready": sd_ready(),
                              "model": os.path.basename(SD_MODEL), "models": sd_models_info(),
+                             "edit_models": sd_edit_models_info(),
                              "busy": job.get("stage") == "generating"})
         elif path == "/sd/image":
             name = (parse_qs(parsed.query).get("name") or [""])[0]
@@ -2538,7 +2924,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"ok": clear_hf_download()})
             return
         if path not in ("/deploy", "/hf/token", "/hf/bookmarks", "/hf/download", "/download", "/labels",
-                        "/sd/generate", "/sd/delete", "/vision/acquire", "/vision/release"):
+                        "/sd/generate", "/sd/edit", "/sd/delete", "/vision/acquire", "/vision/release"):
             self._send(404, {"error": "not found"})
             return
         try:
@@ -2609,6 +2995,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(409, {"error": str(e)})
             except Exception as e:
                 self._send(500, {"error": "Не удалось запустить генерацию: " + str(e)[:160]})
+            return
+        if path == "/sd/edit":
+            try:
+                job = start_edit_job(body)
+                self._send(202, {"ok": True, "job": job})
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            except RuntimeError as e:
+                self._send(409, {"error": str(e)})
+            except Exception as e:
+                self._send(500, {"error": "Не удалось запустить редактирование: " + str(e)[:160]})
             return
         if path == "/sd/delete":
             name = os.path.basename(str(body.get("name") or "").strip())

@@ -194,3 +194,13 @@ export HERMES_HOME=/data/data/com.termux/files/home/.hermes
 - Все временные файлы (`.base_*.png`, `.x4_*.png`) helper удаляет после ресайза.
 - Для SDXL нужно ~7 ГБ свободной RAM/swap на GPU-память: при нехватке — остановите другие тяжёлые процессы.
 - Для HQ-ресайза нужен `python-pillow` в Termux (`pkg install python-pillow`). Без него helper раньше ошибочно показывал `done` без файла; теперь (с 19.12.2026) ошибка ресайза корректно переводит задачу в `error`, а отсутствие итогового файла проверяется отдельно.
+
+## 8. Редактирование фото (`photo-edit`)
+
+- **Модели (SD1.5, ~2–4 ГБ):** `instruct_pix2pix_fp16.safetensors` (InstructPix2Pix — правка по текстовой инструкции) и `sd15_inpainting.safetensors` (SD1.5 Inpainting — удаление/замена объекта по маске) в `~/.hermes/sd/`.
+- **Helper:** `POST /sd/edit` (`image`, `prompt`, `model`: `instruct`/`inpaint`, `mask`: `{color, tolerance, rects, path}`, `upscale`, `steps`, `strength`, ...); `/sd/status` показывает `edit_models[].ready`. Результат — `~/.hermes/images/edit_*.png`; рабочее разрешение подбирается под пропорции (кратно 64, площадь ~512×576), HQ-апскейл Real-ESRGAN до исходного размера (до 2048 px).
+- **Скилл Hermes `photo-edit`** (`~/.hermes/skills/photo-edit/`): скрипт `sd_edit.py` берёт фото из `~/.hermes/cache/images/` (или по пути из `[User sent an image: ...]`), проверяет magenta-пометку и вызывает helper.
+  - `--mode instruct --prompt "make the person smile, happy facial expression"` — выражение лица/мелкие правки без маски (~3–4.5 мин).
+  - `--mode inpaint --mask-color magenta --prompt "clean asphalt street, no shovel" --negative "shovel, tool"` — удаление/замена объекта, предварительно закрашенного ярко-розовым/пурпурным маркером в редакторе Telegram (~3–4 мин).
+- **Проверено 19.12.2026** на тестовом фото (мужчина с лопатой): InstructPix2Pix сделал улыбку за 166–258 с; Inpainting убрал лопату и дорисовал улицу/джинсы за 205.9 с (на закрашенной вместе с объектом руке модель нарисовала стаканчик и сумку — метить надо только объект).
+- **Ограничения:** SD1.5 может менять черты лица и добавлять лишние детали; маска — по цветной пометке (или `rects`/`path`); без пометки для удаления объекта агент попросит пометить объект magenta и прислать фото заново.

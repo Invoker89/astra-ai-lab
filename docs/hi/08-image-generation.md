@@ -194,3 +194,13 @@ Tablet पर reinstall/restart के बाद `/sd/status` जाँचें
 - सभी temporary files (`.base_*.png`, `.x4_*.png`) helper resize के बाद delete कर देता है।
 - SDXL के लिए GPU memory हेतु ~7 GB खाली RAM/swap चाहिए: कम पड़े तो — दूसरे भारी processes रोकें।
 - HQ resize के लिए Termux में `python-pillow` चाहिए (`pkg install python-pillow`)। इसके बिना helper पहले बिना file के `done` दिखा देता था; अब (19.12.2026 से) resize error सही तरह job को `error` करता है और final file का अलग से check होता है।
+
+## 8. फ़ोटो एडिटिंग (`photo-edit`)
+
+- **Models (SD1.5, ~2–4 GB):** `instruct_pix2pix_fp16.safetensors` (InstructPix2Pix — text instruction से editing) और `sd15_inpainting.safetensors` (SD1.5 Inpainting — mask से object हटाना/बदलना) `~/.hermes/sd/` में।
+- **Helper:** `POST /sd/edit` (`image`, `prompt`, `model`: `instruct`/`inpaint`, `mask`: `{color, tolerance, rects, path}`, `upscale`, `steps`, `strength`, ...); `/sd/status` में `edit_models[].ready` दिखता है। Result — `~/.hermes/images/edit_*.png`; working size photo के aspect के हिसाब से (64 का multiple, area ~512×576), फिर Real-ESRGAN HQ upscale से original size (2048 px तक)।
+- **Hermes skill `photo-edit`** (`~/.hermes/skills/photo-edit/`): `sd_edit.py` फ़ोटो `~/.hermes/cache/images/` से (या `[User sent an image: ...]` के path से) लेता है, magenta निशान जाँचता है और helper बुलाता है।
+  - `--mode instruct --prompt "make the person smile, happy facial expression"` — चेहरे का expression/छोटे बदलाव बिना mask (~3–4.5 मिनट)।
+  - `--mode inpaint --mask-color magenta --prompt "clean asphalt street, no shovel" --negative "shovel, tool"` — object हटाना/बदलना; पहले Telegram photo editor में object को चमकीले magenta marker से रंगें (~3–4 मिनट)।
+- **19.12.2026 को verified** (test photo: फावड़े वाला आदमी): InstructPix2Pix ने 166–258 s में मुस्कान बनाई; Inpainting ने 205.9 s में फावड़ा हटाकर सड़क/जीन्स भरे (जब हाथ भी object के साथ mask हुआ तो model ने वहाँ coffee cup और बैग बना दिया — सिर्फ़ object को mark करें)।
+- **सीमाएँ:** SD1.5 चेहरे की पहचान बदल सकता है और अतिरिक्त details जोड़ सकता है; mask रंगीन निशान (या `rects`/`path`) से बनता है; निशान न हो तो agent उपयोगकर्ता से object को magenta से रंगकर फ़ोटो दोबारा भेजने को कहेगा।

@@ -194,3 +194,13 @@ After reinstalling/restarting on the tablet, check `/sd/status`: `ready` and `mo
 - The helper deletes all temporary files (`.base_*.png`, `.x4_*.png`) after resizing.
 - SDXL needs ~7 GB of free RAM/swap for GPU memory: if there is not enough, stop other heavy processes.
 - HQ resize requires `python-pillow` in Termux (`pkg install python-pillow`). Without it, the helper used to report `done` with no file; now (since 2026-12-19) a resize error correctly marks the job as `error`, and a missing final file is checked separately.
+
+## 8. Photo Editing (`photo-edit`)
+
+- **Models (SD1.5, ~2–4 GB):** `instruct_pix2pix_fp16.safetensors` (InstructPix2Pix — text-instruction editing) and `sd15_inpainting.safetensors` (SD1.5 Inpainting — masked object removal/replacement) in `~/.hermes/sd/`.
+- **Helper:** `POST /sd/edit` (`image`, `prompt`, `model`: `instruct`/`inpaint`, `mask`: `{color, tolerance, rects, path}`, `upscale`, `steps`, `strength`, ...); `/sd/status` exposes `edit_models[].ready`. The result is `~/.hermes/images/edit_*.png`; the working size follows the photo aspect (multiple of 64, area ~512×576), then Real-ESRGAN HQ-upscales to the original size (up to 2048 px).
+- **Hermes skill `photo-edit`** (`~/.hermes/skills/photo-edit/`): `sd_edit.py` takes the photo from `~/.hermes/cache/images/` (or the path from `[User sent an image: ...]`), checks for a magenta mark and calls the helper.
+  - `--mode instruct --prompt "make the person smile, happy facial expression"` — facial expression/small edits without a mask (~3–4.5 min).
+  - `--mode inpaint --mask-color magenta --prompt "clean asphalt street, no shovel" --negative "shovel, tool"` — remove/replace an object painted over with a bright magenta marker in the Telegram photo editor (~3–4 min).
+- **Verified on 2026-12-19** with a test photo (man with a shovel): InstructPix2Pix made him smile in 166–258 s; Inpainting removed the shovel and painted street/jeans in 205.9 s (when the hand was masked together with the object, the model drew a coffee cup and bag there — mark only the object).
+- **Limitations:** SD1.5 may alter facial identity and add extra details; the mask comes from a colour mark (or `rects`/`path`); without a mark the agent will ask the user to paint the object magenta and resend the photo.

@@ -33,6 +33,9 @@ copy_file scripts/extra/daily_backup.sh "$H/scripts/daily_backup.sh"
 chmod 755 "$H/scripts/autostart.sh" "$H/scripts/shadow_auto_connect.sh" "$H/scripts/vision-server.sh" "$H/scripts/health_watchdog.sh" "$H/scripts/morning_digest.sh" "$H/scripts/daily_backup.sh" 2>/dev/null || true
 copy_file scripts/model-control/model_control.py "$H/skills/model-control/model_control.py"
 copy_file scripts/model-control/SKILL.md "$H/skills/model-control/SKILL.md"
+copy_file scripts/photo-edit/SKILL.md "$H/skills/photo-edit/SKILL.md"
+copy_file scripts/photo-edit/sd_edit.py "$H/skills/photo-edit/sd_edit.py"
+chmod 755 "$H/skills/photo-edit/sd_edit.py" 2>/dev/null || true
 copy_file scripts/plugin-local-sd/plugin.yaml "$H/plugins/image_gen/local-sd/plugin.yaml"
 copy_file scripts/plugin-local-sd/__init__.py "$H/plugins/image_gen/local-sd/__init__.py"
 for f in "$H/scripts/"*.sh; do [ -f "$f" ] && chmod 755 "$f" 2>/dev/null || true; done
