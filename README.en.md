@@ -64,6 +64,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 9. [Shadow Link and networking for Telegram](docs/en/09-shadow-link-and-network.md)
 10. [Monitoring, diagnostics, and backup](docs/en/10-monitoring-and-backup.md)
 11. [Troubleshooting / common issues](docs/en/11-troubleshooting.md)
+12. [Script usage order and runbook](docs/en/12-scripts-runbook.md)
 
 ## Scripts and example configs
 
@@ -78,6 +79,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - [`scripts/plugin-local-sd/`](scripts/plugin-local-sd/) — Hermes plugin `image_gen/local-sd` (local images via helper 9120).
 - [`scripts/hermes-install.sh`](scripts/hermes-install.sh) — installs Hermes Agent from the NousResearch APT repository (Termux canary).
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — Termux autostart after boot (Magisk `service.d`).
+- [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — example `~/.hermes/boot-runner.sh`: starts the NPU server, helper, vision-proxy and gateway after boot.
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — clean restart of the Hermes gateway with a health wait.
 - [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — background tunnel/gateway monitor running on the PC (collects diagnostics on failure).
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — boot-loop safeguard for risky model changes (restores the safe `npu-active.conf`).

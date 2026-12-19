@@ -64,6 +64,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 9. [Shadow Link और Telegram के लिए नेटवर्क](docs/hi/09-shadow-link-and-network.md)
 10. [मॉनिटरिंग, डायग्नोस्टिक्स और बैकअप](docs/hi/10-monitoring-and-backup.md)
 11. [Troubleshooting / आम समस्याएँ](docs/hi/11-troubleshooting.md)
+12. [स्क्रिप्ट उपयोग क्रम और रनबुक](docs/hi/12-scripts-runbook.md)
 
 ## स्क्रिप्ट्स और कॉन्फ़िग उदाहरण
 
@@ -78,6 +79,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - [`scripts/plugin-local-sd/`](scripts/plugin-local-sd/) — Hermes प्लगइन `image_gen/local-sd` (helper 9120 के ज़रिए लोकल इमेज)।
 - [`scripts/hermes-install.sh`](scripts/hermes-install.sh) — NousResearch के APT-रिपॉज़िटरी से Hermes Agent की इंस्टॉलेशन (Termux canary)।
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — बूट के बाद Termux का ऑटोस्टार्ट (Magisk `service.d`)।
+- [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — उदाहरण `~/.hermes/boot-runner.sh`: बूट के बाद NPU server, helper, vision-proxy और gateway शुरू करता है।
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — health का इंतज़ार करते हुए Hermes gateway का साफ़-सुथरा रीस्टार्ट।
 - [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — PC से टनल/gateway का बैकग्राउंड मॉनिटर (फ़ेल होने पर डायग्नोस्टिक्स इकट्ठा करता है)।
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — जोखिम भरे मॉडल बदलाव पर boot-loop से सुरक्षा (सुरक्षित `npu-active.conf` वापस लौटाता है)।

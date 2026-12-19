@@ -64,6 +64,7 @@
 9. [Shadow Link и сеть для Telegram](docs/09-shadow-link-and-network.md)
 10. [Мониторинг, диагностика и бэкап](docs/10-monitoring-and-backup.md)
 11. [Troubleshooting / частые проблемы](docs/11-troubleshooting.md)
+12. [Порядок установки и запуска скриптов (runbook)](docs/12-scripts-runbook.md)
 
 ## Скрипты и примеры конфигов
 
@@ -78,6 +79,7 @@
 - [`scripts/plugin-local-sd/`](scripts/plugin-local-sd/) — плагин Hermes `image_gen/local-sd` (локальные картинки через helper 9120).
 - [`scripts/hermes-install.sh`](scripts/hermes-install.sh) — установка Hermes Agent из APT-репозитория NousResearch (Termux canary).
 - [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — автозапуск Termux после загрузки (Magisk `service.d`).
+- [`scripts/boot-runner.example.sh`](scripts/boot-runner.example.sh) — пример `~/.hermes/boot-runner.sh`: поднимает NPU-сервер, helper, vision-proxy и gateway после загрузки.
 - [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — аккуратный перезапуск Hermes gateway с ожиданием health.
 - [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — фоновый монитор туннеля/gateway с ПК (снимает диагностику при сбое).
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — страховка от boot-loop при рискованной смене модели (возврат безопасного `npu-active.conf`).
