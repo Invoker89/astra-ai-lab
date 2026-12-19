@@ -1,0 +1,96 @@
+# -*- coding: utf-8 -*-
+"""Пример конфигурации Hermes Agent (~/.hermes/config.yaml).
+
+ВАЖНО: не копируйте в публичный репозиторий реальный config.yaml —
+в секции dashboard хранятся сгенерированные пароли/секреты, а в platforms
+могут появиться токены. В этом примере только безопасные значения.
+"""
+
+model:
+  provider: custom
+  base_url: http://127.0.0.1:8080/v1
+  default: gpt-oss-20b-mxfp4
+
+platforms:
+  api_server:
+    enabled: true
+    host: 127.0.0.1
+    port: 8642
+  telegram:
+    enabled: true
+
+# Локальный Vision: цепочка vision-proxy (8083) -> VLM на NPU (8084) / CPU-fallback.
+auxiliary:
+  vision:
+    provider: custom
+    base_url: http://127.0.0.1:8083/v1
+    model: qwen3-vl-2b-instruct
+    api_key: local
+    timeout: 900
+
+# Chromium в Termux (x11-repo) для инструмента browser_exec.
+browser:
+  executable_path: /data/data/com.termux/files/usr/bin/chromium-browser
+
+# В локальной лаборатории подтверждения инструментов отключены (используйте осознанно!).
+approvals:
+  mode: "off"
+
+# Локальная генерация картинок: плагин scripts/plugin-local-sd -> npu-helper 9120.
+image_gen:
+  provider: local-sd
+
+plugins:
+  enabled:
+  - image_gen/local-sd
+
+# Профиль инструментов для API-сервера (набор меняется helper'ом под модель).
+platform_toolsets:
+  api_server:
+  - browser
+  - clarify
+  - code_execution
+  - connections
+  - cronjob
+  - delegation
+  - file
+  - image_gen
+  - memory
+  - session_search
+  - skills
+  - terminal
+  - todo
+  - tts
+  - vision
+  - web
+
+known_plugin_toolsets:
+  api_server:
+  - a2a
+
+known_builtin_toolsets:
+  api_server:
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - connections
+  - context_engine
+  - cronjob
+  - delegation
+  - discord
+  - discord_admin
+  - file
+  - image_gen
+  - kanban
+  - memory
+  - session_search
+  - skills
+  - stt
+  - terminal
+  - todo
+  - tts
+  - video
+  - video_gen
+  - vision
+  - web

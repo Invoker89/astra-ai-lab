@@ -1,0 +1,5 @@
+name: local-sd
+version: 1.0.0
+description: "Локальная генерация изображений на планшете (SD-Turbo / SDXL-Turbo через npu-helper 9120)."
+author: local
+kind: backend

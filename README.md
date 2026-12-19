@@ -1,0 +1,104 @@
+# Astra AI Lab
+
+Локальная AI-лаборатория на Android-планшете: **Termux + Hermes Agent + локальные LLM на Hexagon NPU + Telegram-бот + Vision + генерация изображений + cron/уведомления**.
+
+Проект собран по рабочей конфигурации на планшете **RedMagic Astra (nubia NP05J, Snapdragon 8 Elite, Adreno 830, Android 16)** с root (Magisk) и приложением **Shadow Link** для обхода блокировки Telegram Bot API у интернет-провайдера.
+
+> ⚠️ **Без секретов.** В репозитории нет токенов, паролей, ключей подписи, личных ID и весов моделей. Все чувствительные значения — только в `~/.hermes/.env`, `config.yaml` (секция dashboard) и вне git. Перед публикацией собственного конфига проверяйте его на секреты.
+
+## Что умеет лаборатория
+
+- **Hermes Agent** (NousResearch, v0.23.6 canary) в Termux: агент с инструментами (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` и др.), API-сервер на `127.0.0.1:8642`, дашборд на `127.0.0.1:9119`.
+- **Локальные LLM на Hexagon NPU** через `llama.cpp` (сборка b12977, HTP0:0–3): 8 GGUF-моделей, слоты («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), контекст 64K, переключение и профили инструментов через `npu-helper.py`.
+- **Telegram-бот** (`@BotFather`): личные сообщения только разрешённым пользователям, long polling через `api.telegram.org` (трафик идёт через Shadow Link LinkNET/WARP, т.к. прямой доступ заблокирован провайдером).
+- **Cron и уведомления**: планировщик внутри gateway, доставка в Telegram (в т.ч. no-agent скрипты и напоминания).
+- **Vision**: Qwen3-VL-2B на Hexagon NPU (порт 8084) + умный `vision-proxy.py` (порт 8083) с on-demand свопом основной LLM.
+- **Генерация изображений**: SD-Turbo / SDXL-Turbo на Adreno GPU (Vulkan turnip) + Real-ESRGAN ×4 апскейл (HQ), helper API `/sd/*` и плагин Hermes `image_gen/local-sd` (инструмент `image_generate`).
+- **Shadow Link 3.6.x** (отдельное Android-приложение): LinkNET/DPI-обход, адаптивный AUTO, диагностический журнал.
+
+## Архитектура и порты
+
+```
+┌──────────────────────────── Планшет (Android 16, Termux) ────────────────────────────┐
+│                                                                                      │
+│  Hermes Gateway ── 127.0.0.1:8642 (OpenAI-совместимый API + Telegram + cron)          │
+│    │  │  │                                                                           │
+│    │  │  └─ image_generate → плагин local-sd ─┐                                      │
+│    │  └──── vision_analyze → vision-proxy 127.0.0.1:8083                              │
+│    │                              │                                                  │
+│    │                              ├─ VLM Qwen3-VL-2B на NPU: 127.0.0.1:8084          │
+│    │                              └─ npu-helper 127.0.0.1:9120 (/vision/acquire|release)│
+│    └──── chat/completions → llama-server на NPU: 127.0.0.1:8080 (активная GGUF)      │
+│                                                                                      │
+│  npu-helper.py: 127.0.0.1:9120  (/status, /deploy, /labels, /hf/*, /sd/*, /vision/*)  │
+│  vision-proxy.py: 127.0.0.1:8083                                                     │
+│  dashboard: 127.0.0.1:9119                                                           │
+│  Shadow Link (VPN/LinkNET) → выход в интернет → api.telegram.org                     │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+                    ▲ adb (USB)                         ▲ adb forward с ПК
+                    │                                   │ 19120→9120, 18080→8080,
+               ПК (Windows): скрипты, мониторинг, бэкапы 18642→8642, 18083→8083
+```
+
+| Порт (на планшете) | Сервис |
+|---|---|
+| 8080 | `llama-server` — активная LLM на Hexagon NPU (OpenAI `/v1`) |
+| 8084 | `llama-server` — VLM Qwen3-VL-2B на NPU (запускается по требованию) |
+| 8083 | `vision-proxy.py` — прокси Vision с автоматическим свопом моделей |
+| 8642 | Hermes API-сервер (OpenAI-совместимый, ключ из `.env`/`api_server_key.txt`) |
+| 9119 | Hermes dashboard (локально) |
+| 9120 | `npu-helper.py` — управление моделями, HF-загрузки, картинки, Vision-своп |
+
+## Документация
+
+1. [Обзор и требования](docs/01-overview.md)
+2. [Планшет, root, Termux, автозапуск](docs/02-tablet-and-termux.md)
+3. [Модели GGUF, NPU-движок и npu-helper](docs/03-models-and-npu-helper.md)
+4. [Установка и настройка Hermes Agent](docs/04-hermes-agent.md)
+5. [Telegram-бот: настройка с нуля](docs/05-telegram-bot.md)
+6. [Cron, напоминания и уведомления](docs/06-cron-and-notifications.md)
+7. [Vision: Qwen3-VL-2B на NPU + прокси-своп](docs/07-vision.md)
+8. [Генерация изображений: SD-Turbo / SDXL + Real-ESRGAN](docs/08-image-generation.md)
+9. [Shadow Link и сеть для Telegram](docs/09-shadow-link-and-network.md)
+10. [Мониторинг, диагностика и бэкап](docs/10-monitoring-and-backup.md)
+11. [Troubleshooting / частые проблемы](docs/11-troubleshooting.md)
+
+## Скрипты и примеры конфигов
+
+- [`configs/config.example.yaml`](configs/config.example.yaml) — санитизированный `~/.hermes/config.yaml`.
+- [`configs/env.example`](configs/env.example) — шаблон `~/.hermes/.env`.
+- [`configs/npu-active.example.conf`](configs/npu-active.example.conf) — пример `/data/local/tmp/npu-active.conf`.
+- [`scripts/npu-helper.py`](scripts/npu-helper.py) — helper управления моделями/NPU/Vision/картинками (порт 9120).
+- [`scripts/vision-proxy.py`](scripts/vision-proxy.py) — прокси Vision на 8083.
+- [`scripts/start-vlm-npu.sh`](scripts/start-vlm-npu.sh), [`scripts/stop-vlm-npu.sh`](scripts/stop-vlm-npu.sh) — запуск/остановка VLM на Hexagon NPU.
+- [`scripts/hex-server-generic.sh`](scripts/hex-server-generic.sh) — лаунчер `llama-server` на NPU по `npu-active.conf`.
+- [`scripts/model-control/`](scripts/model-control/) — скилл агента `model-control` (`model_control.py` + `SKILL.md`): слоты, статус, переключение с задержкой 45 с.
+- [`scripts/plugin-local-sd/`](scripts/plugin-local-sd/) — плагин Hermes `image_gen/local-sd` (локальные картинки через helper 9120).
+- [`scripts/hermes-install.sh`](scripts/hermes-install.sh) — установка Hermes Agent из APT-репозитория NousResearch (Termux canary).
+- [`scripts/99-hermes-autostart.sh`](scripts/99-hermes-autostart.sh) — автозапуск Termux после загрузки (Magisk `service.d`).
+- [`scripts/restart_gateway.py`](scripts/restart_gateway.py) — аккуратный перезапуск Hermes gateway с ожиданием health.
+- [`scripts/watch_tunnel.py`](scripts/watch_tunnel.py) — фоновый монитор туннеля/gateway с ПК (снимает диагностику при сбое).
+- [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — страховка от boot-loop при рискованной смене модели (возврат безопасного `npu-active.conf`).
+- [`scripts/extra/`](scripts/extra/) — вспомогательные скрипты (`chat_api.py`, `cron_test_notify.sh`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`).
+
+## Быстрый старт (кратко)
+
+1. Подготовьте планшет: root (Magisk), Termux (не из Play Store), пакеты, отключение OTA, разрешения батареи. → [docs/02](docs/02-tablet-and-termux.md)
+2. Установите Hermes Agent в Termux и запустите `hermes gateway run`. → [docs/04](docs/04-hermes-agent.md)
+3. Разверните NPU-движок `llama.cpp` и helper 9120, скачайте GGUF-модели. → [docs/03](docs/03-models-and-npu-helper.md)
+4. Настройте Telegram-бота (BotFather, `.env`, зависимости, сеть через Shadow Link). → [docs/05](docs/05-telegram-bot.md), [docs/09](docs/09-shadow-link-and-network.md)
+5. Подключите Vision и/или генерацию изображений. → [docs/07](docs/07-vision.md), [docs/08](docs/08-image-generation.md)
+6. Настройте cron/напоминания и бэкап. → [docs/06](docs/06-cron-and-notifications.md), [docs/10](docs/10-monitoring-and-backup.md)
+
+## Статус и ограничения
+
+- Инструкции описывают конфигурацию, проверенную на **RedMagic Astra (NP05J), Android 16, прошивка 11.0.8MR1, Magisk 31.1** (обновления OTA намеренно отключены).
+- NPU-часть рассчитана на **Hexagon HTP v79 (Snapdragon 8 Elite)** и сборку `llama.cpp` b12977; на других SoC пути NPU/`libggml-htp-v79.so` могут не подойти (останется CPU/GPU, но это не проверялось).
+- Генерация изображений проверена на Adreno 830 через **Vulkan turnip**; прямой 1024×1024 нестабилен (используйте ≤768 и апскейл Real-ESRGAN).
+- Vision на 2B-модели отвечает на простые вопросы по картинке; при тяжёлой основной LLM (GPT-OSS-20B/Qwen3-30B) на время Vision-запроса основная модель останавливается и затем возвращается.
+- Telegram-бот работает через long polling; для ответа GPT-OSS-20B на агенте может требоваться 1.5–4 минуты (модель медленная на агенте, зато «умнее» и стабильнее 14B abliterated).
+- **Не используйте «Универсал 14B» (huihui-ai Qwen3-14B-abliterated) для агента/Telegram** — модель плохо вызывает инструменты. Только простой чат.
+
+## Лицензия
+
+MIT (см. [LICENSE](LICENSE)). Сторонние компоненты (Hermes Agent, llama.cpp, stable-diffusion.cpp, Qwen3-VL, SD-Turbo, SDXL-Turbo, Real-ESRGAN, Shadow Link и др.) распространяются под своими лицензиями; веса моделей в репозиторий не входят.

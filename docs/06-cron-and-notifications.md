@@ -1,0 +1,96 @@
+# 06. Cron, напоминания и уведомления
+
+Планировщик Hermes работает **внутри gateway** (`hermes gateway run`), отдельный демон не нужен. Данные лежат в `~/.hermes/cron/` (`jobs.json`, `executions.db`, `output/`).
+
+## Проверка состояния
+
+```sh
+hermes cron status
+hermes cron list
+hermes cron doctor
+```
+
+`hermes cron status` должен показать `Gateway is running — cron jobs will fire automatically` и свежий `Ticker heartbeat`. Тик планировщика — примерно раз в минуту; задачи, у которых подошло время, запускаются в пределах ~1 минуты.
+
+## Быстрая доставка без LLM
+
+```sh
+echo "Привет из Termux $(date +%H:%M)" | hermes send -t telegram
+# или:
+hermes send -t telegram -f /path/to/text.txt
+```
+
+`hermes send` использует токен из `.env` и платформу из `config.yaml`, LLM не задействуется — доставка мгновенная. Это лучший способ для простых уведомлений.
+
+## No-agent cron (рекомендуется для напоминаний/алертов)
+
+Скрипт кладётся в `~/.hermes/scripts/`; его **stdout доставляется как сообщение** (пустой вывод = ничего не отправлять). Работает мгновенно и не занимает NPU.
+
+Пример `~/.hermes/scripts/reminder.sh`:
+
+```sh
+#!/bin/sh
+echo "Напоминание: проверить бэкап Hermes"
+```
+
+```sh
+chmod +x ~/.hermes/scripts/reminder.sh
+hermes cron create "5m" "ignored" --name reminder-backup \
+  --script reminder.sh --no-agent --deliver telegram --repeat 1
+```
+
+- `"5m"` — один запуск через 5 минут; поддерживаются `every 2h`, cron-выражения `0 9 * * *` и т.п.
+- `--repeat 1` — одноразовая задача; после выполнения она исчезает из `hermes cron list`.
+- `--deliver telegram` — в `TELEGRAM_HOME_CHANNEL`; можно `telegram:<chat_id>` или `local`.
+- Просмотр истории/результатов: `hermes cron runs <job_id>` или `sqlite3 ~/.hermes/cron/executions.db "select job_id,status,delivery_outcome,started_at,finished_at from executions order by rowid desc limit 5"` (sqlite3 может отсутствовать — используйте Python `sqlite3`).
+
+Проверенный пример — [`scripts/extra/cron_test_notify.sh`](../scripts/extra/cron_test_notify.sh). В нашем тесте no-agent задача выполнилась за <1 с, `status=completed`, `delivery_outcome=delivered`.
+
+## Агентская cron-задача
+
+Если нужно, чтобы задача выполнилась агентом (LLM с инструментами):
+
+```sh
+hermes cron create "2m" "Напиши в чат ровно одну строку: Проверка cron-агента прошла." \
+  --name cron-agent-test --deliver telegram --repeat 1
+```
+
+- В нашем тесте такая задача завершилась за **~107 с** (GPT-OSS-20B), `completed`, `delivered`.
+- Можно закрепить модель/провайдера: `--model`, `--provider`, `--reasoning-effort`; для скорости — лёгкая модель/меньше контекста, но помните про качество инструментов.
+- Агент **не всегда** следует простому промпту: в другом тесте (просьба «создай напоминание через 2 минуты») GPT-OSS за 314 с и 18 API-вызовов создал задачу с мусорным именем, потом пытался создать скилл `telegram-reminder` с неверной командой `hermes telegram send` (правильно — `hermes send -t telegram`). Вывод: **для напоминаний используйте no-agent cron или `hermes send`, а не агента**.
+
+## Полезные примеры
+
+- **Ежедневная сводка/напоминание в 9:00**:
+
+```sh
+hermes cron create "0 9 * * *" "ignored" --name morning-reminder \
+  --script morning.sh --no-agent --deliver telegram
+```
+
+- **Раз в час проверять, что gateway/туннель живы** (no-agent скрипт проверяет `curl -m 3 http://127.0.0.1:9120/status` и молчит, если всё ок):
+
+```sh
+#!/bin/sh
+# ~/.hermes/scripts/watchdog.sh
+curl -s -m 4 http://127.0.0.1:9120/status | grep -q '"gateway": 200' || echo "Hermes helper/gateway недоступен $(date +%H:%M)"
+```
+
+```sh
+hermes cron create "every 15m" "ignored" --name watchdog --script watchdog.sh --no-agent --deliver telegram
+```
+
+- **Удаление/пауза**:
+
+```sh
+hermes cron pause <job_id>
+hermes cron resume <job_id>
+hermes cron cancel <job_id>    # остановить текущий запуск
+hermes cron remove <job_id>
+```
+
+## Ограничения
+
+- Планировщик живёт внутри gateway: если gateway остановлен/упал, задачи не запускаются, пока он снова не поднимется. `cron.catch_up_missed`/`--catch-up` определяют поведение пропущенных запусков при возвращении.
+- Часовой пояс — системный (в нашей конфигурации UTC+3, Europe/Moscow); можно задать `--timezone`.
+- Время в `gateway.log` и `executions.db` — локальное; в диагностическом логе Shadow Link — UTC.
