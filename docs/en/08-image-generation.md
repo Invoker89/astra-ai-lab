@@ -173,6 +173,7 @@ Verified after restoring the SD stack on **2026-12-19** (Adreno 830, turnip; SDX
 - **SD-Turbo HQ 1024×1024** (512×512 base + Real-ESRGAN ×4 + LANCZOS): **229.1 s**, PNG 1,611,416 bytes — visually verified.
 - **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; after generation the helper reports GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB.
 - **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; dispatched via `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 in 80.6 s, file in `~/.hermes/images/`.
+- **Agent end-to-end (via Hermes API 8642)**: on request, GPT-OSS-20B called `image_generate` and produced `img_20261219_152037_bc7d.png` (512×512, 554,191 bytes) in 52.9 s; the full agent response took 168.1 s (including reasoning/tool call).
 - SHA-256 of both models verified against the HuggingFace API (LFS): match.
 
 Historical benchmarks (before the reset): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s.

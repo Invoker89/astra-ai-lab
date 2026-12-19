@@ -173,6 +173,7 @@ SD stack बहाल करने के बाद **19.12.2026** को जा
 - **SD-Turbo HQ 1024×1024** (512×512 base + Real-ESRGAN ×4 + LANCZOS): **229.1 s**, PNG 1,611,416 bytes — आँखों से जाँचा गया।
 - **SDXL-Turbo 512×768, 4 steps: 136.4 s**, PNG 852,136 bytes, `npu_restarted: true`; generation के बाद helper: GPT-OSS-20B active, gateway 200, NPU healthy, MemAvailable ~5.5 GB।
 - **`local-sd` plugin (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; `registry.dispatch("image_generate", ...)` से call — `success: true`, 768×512, 80.6 s, file `~/.hermes/images/` में।
+- **Agent end-to-end (Hermes API 8642 के ज़रिए)**: request पर GPT-OSS-20B ने `image_generate` call किया और `img_20261219_152037_bc7d.png` (512×512, 554,191 bytes) 52.9 s में बनाया; पूरा agent जवाब 168.1 s लिया (reasoning/tool call सहित)।
 - दोनों models का SHA-256 HuggingFace API (LFS) से मिलान किया: match।
 
 पुराने अनुमान (reset से पहले): SD-Turbo 512×512 ~37–42 s; SDXL 512×768 ~107–137 s; SD-Turbo HQ 1024×1024 ~240 s।

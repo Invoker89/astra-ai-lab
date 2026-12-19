@@ -173,6 +173,7 @@ export HERMES_HOME=/data/data/com.termux/files/home/.hermes
 - **SD-Turbo HQ 1024×1024** (база 512×512 + Real-ESRGAN ×4 + LANCZOS): **229.1 с**, PNG 1 611 416 Б — визуально проверено.
 - **SDXL-Turbo 512×768, 4 шага: 136.4 с**, PNG 852 136 Б, `npu_restarted: true`; после генерации helper: активна GPT-OSS-20B, gateway 200, NPU healthy, MemAvailable ~5.5 ГБ.
 - **Плагин `local-sd` (Hermes `image_generate`)**: `tool_available: true`, `provider: local-sd avail: true`; вызов через `registry.dispatch("image_generate", ...)` — `success: true`, 768×512 за 80.6 с, файл в `~/.hermes/images/`.
+- **Агент end-to-end (через Hermes API 8642)**: GPT-OSS-20B по запросу вызвал `image_generate`, сгенерировал `img_20261219_152037_bc7d.png` (512×512, 554 191 Б) за 52.9 с; полный ответ агента — 168.1 с (включая размышления/вызов инструмента).
 - SHA-256 обеих моделей сверены с HuggingFace API (LFS): совпадают.
 
 Исторические ориентиры (до сброса): SD-Turbo 512×512 ~37–42 с; SDXL 512×768 ~107–137 с; SD-Turbo HQ 1024×1024 ~240 с.
