@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Ежедневный локальный бэкап конфигов Hermes (no-agent cron, 03:30).
+# Ежедневный локальный бэкап конфигов Hermes (no-agent cron, 09:00 МСК).
 # Молчит при успехе; при ошибке печатает предупреждение (уйдёт в Telegram).
 export HOME=/data/data/com.termux/files/home
 export PREFIX=/data/data/com.termux/files/usr
