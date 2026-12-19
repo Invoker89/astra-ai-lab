@@ -3,7 +3,7 @@
 ## Model and Agent
 
 **The bot replies with ASCII art instead of an image when asked to draw something.**
-- `~/.hermes/SOUL.md` must contain the rule to use `image_generate` (example: [`configs/SOUL.example.md`](../configs/SOUL.example.md)). After editing `SOUL.md`, an **existing Telegram conversation keeps its cached system prompt** — send `/new` (or `/reset`) to the bot and repeat the request; the new session picks up the rule (verified 2026-12-19: after `/new` the agent found `image_generate` via `tool_search`/`tool_describe`, generated HQ 1024×768 and sent the photo to Telegram). Also make sure the `local-sd` plugin is enabled and `/sd/status` → `ready: true`.
+- `~/.hermes/SOUL.md` must contain the rule to use `image_generate` (example: [`configs/SOUL.example.md`](../../configs/SOUL.example.md)). After editing `SOUL.md`, an **existing Telegram conversation keeps its cached system prompt** — send `/new` (or `/reset`) to the bot and repeat the request; the new session picks up the rule (verified 2026-12-19: after `/new` the agent found `image_generate` via `tool_search`/`tool_describe`, generated HQ 1024×768 and sent the photo to Telegram). Also make sure the `local-sd` plugin is enabled and `/sd/status` → `ready: true`.
 
 **The bot replies strangely: repeats `[OUT-OF-BAND USER MESSAGE …]`, prints raw JSON `{"tool":"web_search",...}` instead of calling a tool.**
 - `huihui-ai Qwen3-14B abliterated` ("Universal 14B") is active. It has weak tool-calling. Switch to "Smart Universal" (GPT-OSS-20B MXFP4):
