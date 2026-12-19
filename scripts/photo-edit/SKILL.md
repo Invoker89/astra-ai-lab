@@ -1,6 +1,6 @@
 ---
 name: photo-edit
-description: "Редактирование присланного фото: убрать/заменить объект по цветной пометке (inpainting), изменить выражение лица/детали по инструкции (InstructPix2Pix) или перерисовать/перегенерировать фото в другом стиле/сцене (img2img SDXL-Turbo). Используй для изменения существующего фото, а не для рисования новой картинки."
+description: "Редактирование присланного фото: убрать/заменить объект по цветной пометке (inpainting), изменить выражение лица/детали по инструкции (InstructPix2Pix) или перерисовать/перегенерировать фото в стиле: качественное аниме — Animagine XL 4.0 Opt, быстрый restyle/другая живопись — SDXL-Turbo. Используй для изменения существующего фото, а не для рисования новой картинки."
 ---
 
 # Photo Edit — редактирование присланного фото
@@ -53,7 +53,23 @@ description: "Редактирование присланного фото: уб
 - Скрипт сам найдёт magenta-пиксели, построит маску и вызовет SD1.5 Inpainting. Если пометка не найдена — вернётся ошибка с кодом 3, тогда попроси пользователя пометить объект magenta.
 - Для сложного фона/лиц качество SD1.5 ограничено; если результат плохой, честно скажи об этом.
 
-### 3. Перерисовка / регенерация фото (img2img, без маски)
+### 3a. Качественное аниме — Animagine XL 4.0 Opt (`--mode animagine`)
+
+Для запросов «перерисуй это фото в стиле аниме / Миядзаки / Ghibli / аниме-арт» и когда нужно **нормальное аниме-лицо** используй этот режим (а не `restyle`):
+
+```sh
+/data/data/com.termux/files/usr/bin/python /data/data/com.termux/files/home/.hermes/skills/photo-edit/sd_edit.py \
+  --mode animagine --strength 0.55 --image /путь/к/фото.jpg \
+  --prompt "1boy, solo, short black hair, round face, thick eyebrows, calm expression, black winter puffer jacket, fur-trimmed hood, standing, snowing, night, city street, gas station sign, glowing lights, upper body, ghibli style, watercolor, traditional media, soft lighting, warm colors, masterpiece, high score, great score, absurdres"
+```
+
+- Модель Animagine XL 4.0 Opt (SDXL-файнтюн на аниме), 25 шагов, CFG 5, Euler a, Karras, база 448×960 (для 582×1280), финал ресайзится к исходному размеру; ESRGAN не используется; negative-промпт (`lowres, bad anatomy, ...`) подставляется автоматически.
+- Промпт — **Danbooru-теги на английском**, не свободный текст: `1boy/1girl, solo,` + внешность (цвет/длина волос, лицо, брови, выражение) + одежда + сцена + стиль (`ghibli style, watercolor, traditional media, ...`) + `masterpiece, high score, great score, absurdres`.
+- `--strength`: 0.45–0.5 — сильнее сохраняет исходное лицо/позу; 0.55 — баланс (по умолчанию); 0.65–0.75 — сильнее перерисовывает.
+- Время: **~6,5–7 мин** (тест 406.6 с: 14 шагов семплинга + VAE ~2 мин + возврат NPU). Передавай в terminal `timeout: 900`.
+- Lightning-LoRA 8-step с Animagine не используем — даёт мыльные артефакты (проверено). `--mode restyle` (SDXL-Turbo) остаётся быстрым запасным вариантом (~3–4,5 мин) для не-аниме стилей или когда нужно быстрее, но лица у него грубее.
+
+### 3. Перерисовка / регенерация фото (img2img, без маски, SDXL-Turbo)
 
 Когда пользователь просит «перерисуй фото в стиле …», «сделай из фото картину/аниме/киберпанк/зиму», «перегенерируй это фото», «сделай похожее фото, но …» — используй `img2img` SDXL-Turbo:
 

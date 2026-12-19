@@ -1062,6 +1062,15 @@ SD_EDIT_MODELS = {
         "kind": "img2img", "lo": 256, "hi": 768, "area": 512.0 * 576.0,
         "steps": 4, "cfg": 1.0, "strength": 0.6, "stops_npu": False, "steps_max": 12,
     },
+    "animagine": {
+        "name": "Animagine XL 4.0 Opt (25 шагов, quality-аниме)",
+        "file": HOME + "/.hermes/sd/animagine-xl-4.0-opt.safetensors",
+        "kind": "img2img", "lo": 384, "hi": 1088, "area": 448.0 * 960.0,
+        "steps": 25, "cfg": 5.0, "strength": 0.55, "stops_npu": True, "steps_max": 35,
+        "sampler": "euler_a", "scheduler": "karras",
+        "no_upscale": True, "resize_to_orig": True,
+        "default_negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry",
+    },
 }
 EDIT_MARK_COLORS = {
     "magenta": (255, 0, 255),
@@ -1665,17 +1674,26 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
         mask_img = _edit_build_mask(src_path, (gw, gh), mask_spec) if kind != "img2img" else None
         if mask_img is not None:
             mask_img.save(work_mask, "PNG")
-        if do_upscale:
+        if do_upscale or m.get("resize_to_orig"):
             s = min(1.0, 2048.0 / max(orig_w, orig_h))
             final_w = max(64, int(round(orig_w * s)))
             final_h = max(64, int(round(orig_h * s)))
         else:
             final_w, final_h = gw, gh
         if kind == "img2img":
-            cmd = [SD_BIN, "-m", m["file"], "-i", work_in, "-p", prompt, "--steps", str(steps),
+            prompt_run = prompt
+            if m.get("lora_prompt"):
+                prompt_run = (prompt + " " + m["lora_prompt"]).strip()
+            cmd = [SD_BIN, "-m", m["file"], "-i", work_in, "-p", prompt_run, "--steps", str(steps),
                    "--cfg-scale", "%.2f" % cfg_scale, "-W", str(gw), "-H", str(gh), "-s", str(seed),
-                   "--strength", "%.2f" % strength, "--vae-tiling",
-                   "--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
+                   "--strength", "%.2f" % strength, "--vae-tiling"]
+            if m.get("lora_dir") and m.get("lora_prompt"):
+                cmd += ["--lora-model-dir", m["lora_dir"]]
+            if m.get("sampler"):
+                cmd += ["--sampling-method", m["sampler"]]
+            if m.get("scheduler"):
+                cmd += ["--scheduler", m["scheduler"]]
+            cmd += ["--backend", "te=vulkan0,vae=vulkan0,diffusion=vulkan0"]
             if neg_prompt and cfg_scale > 1.0:
                 cmd += ["-n", neg_prompt]
         else:
@@ -1704,7 +1722,7 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
                 if time.time() - last_poll < 1.0:
                     continue
                 last_poll = time.time()
-                if time.time() - t0 > 900:
+                if time.time() - t0 > (2400 if model_id == "animagine" else 900):
                     try:
                         proc.kill()
                     except Exception:
@@ -1757,7 +1775,10 @@ def run_edit_job(jid, prompt, neg_prompt, src_path, out_name, model_id, do_upsca
                 err = _sd_log_error(up_log, up_rc)
         elif ok:
             im = Image.open(base_out).convert("RGB")
-            final_w, final_h = im.size
+            if not do_upscale and m.get("resize_to_orig"):
+                im = im.resize((final_w, final_h), Image.LANCZOS)
+            else:
+                final_w, final_h = im.size
             im.save(out_path, "PNG")
             ok = os.path.isfile(out_path) and os.path.getsize(out_path) > 1000
     except Exception as e:
@@ -1829,13 +1850,18 @@ def start_edit_job(body):
                "instruct_pix2pix": "instruct", "sd15-inpaint": "inpaint", "sd-inpaint": "inpaint",
                "inpainting": "inpaint", "restyle": "img2img", "regenerate": "img2img",
                "img2img-sdxl": "img2img", "sdxl": "img2img", "restyle-fast": "img2img-fast",
-               "img2img-sd": "img2img-fast", "fast": "img2img-fast", "sd-turbo": "img2img-fast"}
+               "img2img-sd": "img2img-fast", "fast": "img2img-fast", "sd-turbo": "img2img-fast",
+               "anime": "animagine", "anime-quality": "animagine", "animagine-xl": "animagine",
+               "animagine4": "animagine", "animagine-xl-4.0": "animagine", "anime-full": "animagine",
+               "animagine-25": "animagine", "animagine_full": "animagine", "animagine-full": "animagine"}
     model_id = aliases.get(model_id, model_id)
     if model_id not in SD_EDIT_MODELS:
         raise ValueError("неизвестная модель редактирования: " + model_id)
     m = SD_EDIT_MODELS[model_id]
     if not os.path.isfile(m["file"]):
         raise RuntimeError("Модель %s не найдена на планшете (%s)" % (m["name"], os.path.basename(m["file"])))
+    if not neg_prompt and m.get("default_negative"):
+        neg_prompt = str(m.get("default_negative"))[:600]
     kind = m.get("kind") or "ip2p"
     if model_id == "inpaint" and not wants_mask:
         raise ValueError("для inpainting нужна маска (mask.color / mask.rects / mask.path)")
@@ -1886,6 +1912,9 @@ def start_edit_job(body):
         up_model = SD_ESRGAN
     else:
         raise ValueError("неизвестный upscaler: " + upscaler)
+    if m.get("no_upscale"):
+        do_upscale = False
+        up_model = ""
     if do_upscale and not os.path.isfile(up_model):
         raise RuntimeError("Апскейлер %s не найден на планшете" % upscaler)
     with IMG_LOCK:

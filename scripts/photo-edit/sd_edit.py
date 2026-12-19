@@ -140,7 +140,7 @@ def main():
     ap = argparse.ArgumentParser(description="Редактирование фото (InstructPix2Pix / Inpainting) через локальный helper")
     ap.add_argument("--image", default="", help="путь к фото (по умолчанию — самый свежий файл в ~/.hermes/cache/images)")
     ap.add_argument("--prompt", required=True, help="что сделать (на английском для лучшего качества)")
-    ap.add_argument("--mode", choices=["auto", "instruct", "inpaint", "restyle", "restyle-fast", "regenerate"], default="auto")
+    ap.add_argument("--mode", choices=["auto", "instruct", "inpaint", "restyle", "restyle-fast", "regenerate", "animagine", "anime", "animagine-full"], default="auto")
     ap.add_argument("--strength", type=float, default=0.0, help="сила изменения для restyle/img2img (0.3–0.8) или inpainting (0.5–1.0)")
     ap.add_argument("--mask-color", default="magenta", help="цвет(а) пометки: magenta, pink, red, green, blue, yellow, orange или #hex")
     ap.add_argument("--mask-tolerance", type=int, default=80)
@@ -153,7 +153,7 @@ def main():
     ap.add_argument("--seed", type=int, default=-1)
     ap.add_argument("--no-upscale", action="store_true")
     ap.add_argument("--upscaler", choices=["auto", "anime", "real", "none"], default="auto", help="апскейлер: auto (anime для restyle, real для instruct/inpaint), anime (RealESRGAN anime 6B, быстро), real (x4plus), none")
-    ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--timeout", type=int, default=0, help="таймаут ожидания, с (по умолчанию 900; animagine 1800, animagine-full 3600)")
     ap.add_argument("--helper", default=HELPER)
     args = ap.parse_args()
 
@@ -178,14 +178,17 @@ def main():
     if mode == "inpaint" and not has_geom_mask and mask_px <= 60:
         fail("На фото не найдена цветная пометка (%s). Попросите пользователя закрасить объект ярко-розовым/пурпурным маркером (magenta, #FF00FF) в редакторе фото Telegram и прислать фото заново." % args.mask_color, 3,
              {"mask_pixels": mask_px})
-    if mode in ("restyle", "restyle-fast", "regenerate") and mask_px > 60 and not args.strength:
+    if mode in ("restyle", "restyle-fast", "regenerate", "animagine", "anime", "animagine-full") and mask_px > 60 and not args.strength:
         print("note: цветная пометка на фото игнорируется в режиме %s (нужен --mode inpaint для inpainting)" % mode, file=sys.stderr)
     if mode == "regenerate":
         mode = "restyle"
         if not args.strength:
             args.strength = 0.72
 
-    model = {"inpaint": "inpaint", "instruct": "instruct", "restyle": "img2img", "restyle-fast": "img2img-fast"}.get(mode, "instruct")
+    model = {"inpaint": "inpaint", "instruct": "instruct", "restyle": "img2img", "restyle-fast": "img2img-fast",
+             "animagine": "animagine", "anime": "animagine", "animagine-full": "animagine-full"}.get(mode, "instruct")
+    if not args.timeout:
+        args.timeout = 3600 if mode == "animagine-full" else (1800 if mode in ("animagine", "anime") else 900)
     body = {
         "image": image,
         "prompt": args.prompt.strip(),
