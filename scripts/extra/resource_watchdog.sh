@@ -7,7 +7,7 @@
 #   RES_TEMP_WARN=40.0 RES_SKIN_WARN=40.0 RES_SOC_WARN=75.0 RES_MEM_WARN_MB=400
 #   RES_BATTERY_LOW=15 RES_COOLDOWN=3600 RES_STATE_FILE=...
 #   RES_FAN_LAUNCH=1 (switch cooling fan app to "Быстрое охлаждение" on high temp)
-#   RES_FAN_RESTORE=0 (return to "Сбалансированное рассеяние тепла" on recovery)
+#   RES_FAN_RESTORE=1 (default on: return to "Сбалансированное рассеяние тепла" on recovery; 0 disables)
 # Manual fan test: RES_FAN_TEST=fast|balanced bash resource_watchdog.sh
 export HOME=/data/data/com.termux/files/home
 export PREFIX=/data/data/com.termux/files/usr
@@ -33,7 +33,7 @@ MEM_WARN_MB = envf("RES_MEM_WARN_MB", 400)
 BATTERY_LOW = envf("RES_BATTERY_LOW", 15)
 COOLDOWN = envf("RES_COOLDOWN", 3600)
 FAN_LAUNCH = str(os.environ.get("RES_FAN_LAUNCH", "1")).strip().lower() not in ("0", "false", "no", "off")
-FAN_RESTORE = str(os.environ.get("RES_FAN_RESTORE", "0")).strip().lower() in ("1", "true", "yes", "on")
+FAN_RESTORE = str(os.environ.get("RES_FAN_RESTORE", "1")).strip().lower() not in ("0", "false", "no", "off")
 FAST_TITLES = {"Быстрое охлаждение", "Fast cooling"}
 BALANCED_TITLES = {"Сбалансированное рассеяние тепла", "Balanced heat dissipation"}
 
@@ -194,6 +194,36 @@ except Exception:
     state = {}
 now = time.time()
 
+def save_state(d):
+    try:
+        json.dump(d, open(state_path, "w", encoding="utf-8"))
+    except Exception:
+        pass
+
+# --- cooling fan mode: independent of alert cooldown, so hot SoC is cooled immediately
+fan_fast = bool(state.get("fan_fast"))
+fan_line = ""
+fan_changed = False
+if temp_hot and FAN_LAUNCH and not fan_fast:
+    res = _fan_set(FAST_TITLES)
+    if res in ("ok", "already"):
+        fan_fast = True
+        fan_changed = True
+        fan_line = "• Охлаждение: " + (
+            "включён режим «Быстрое охлаждение» в приложении вентилятора" if res == "ok"
+            else "режим «Быстрое охлаждение» уже включён")
+    else:
+        fan_line = "• Охлаждение: не удалось переключить режим (%s)" % res
+elif (not temp_hot) and fan_fast and FAN_RESTORE:
+    res = _fan_set(BALANCED_TITLES)
+    if res in ("ok", "already"):
+        fan_fast = False
+        fan_changed = True
+        fan_line = "• Охлаждение: возвращён сбалансированный режим (%s)" % res
+    else:
+        fan_line = "• Охлаждение: не удалось вернуть сбалансированный режим (%s)" % res
+
+temp_reasons = [r for r in reasons if "°C" in r]
 if reasons:
     last = float(state.get("last_alert") or 0)
     if now - last >= COOLDOWN:
@@ -206,22 +236,18 @@ if reasons:
         print("• RAM: свободно %s МБ, swap свободно %s МБ" % (
             mem_avail_mb if mem_avail_mb is not None else "?", swap_free_mb if swap_free_mb is not None else "?"))
         print("• Модель: %s (job=%s, NPU=%s)" % (model_name, job_stage, "ok" if npu_ok else "?"))
-        fan_fast = bool(state.get("fan_fast"))
-        if temp_hot and FAN_LAUNCH:
-            res = _fan_set(FAST_TITLES)
-            if res == "ok":
-                print("• Охлаждение: включён режим «Быстрое охлаждение» в приложении вентилятора")
-                fan_fast = True
-            elif res == "already":
-                print("• Охлаждение: режим «Быстрое охлаждение» уже включён")
-                fan_fast = True
-            else:
-                print("• Охлаждение: не удалось переключить режим (%s)" % res)
+        if fan_line:
+            print(fan_line)
         print("Рекомендация: дать планшету остыть, снизить нагрузку или сменить модель на более лёгкую; следить за зарядкой.")
-        try:
-            json.dump({"last_alert": now, "active": True, "fan_fast": fan_fast}, open(state_path, "w", encoding="utf-8"))
-        except Exception:
-            pass
+        state.update({"last_alert": now, "active": True, "fan_fast": fan_fast})
+        save_state(state)
+    elif fan_changed and temp_reasons:
+        # alert cooldown is active, but temperature just triggered a fan-mode change: report it once
+        print("🌡️ Astra Lab: температура — %s" % time.strftime("%H:%M"))
+        print("• Причина: " + "; ".join(temp_reasons))
+        print(fan_line)
+        state.update({"active": True, "fan_fast": fan_fast})
+        save_state(state)
 else:
     if state.get("active"):
         print("✅ Astra Lab: ресурсы в норме — %s" % time.strftime("%H:%M"))
@@ -229,11 +255,18 @@ else:
             "%d" % level if level is not None else "?", bat_status, fmt(bat_temp), fmt(skin), fmt(soc_max)))
         print("• RAM: свободно %s МБ, swap свободно %s МБ; модель: %s" % (
             mem_avail_mb if mem_avail_mb is not None else "?", swap_free_mb if swap_free_mb is not None else "?", model_name))
-        if state.get("fan_fast") and FAN_RESTORE:
-            res = _fan_set(BALANCED_TITLES)
-            print("• Охлаждение: возвращён сбалансированный режим (%s)" % res)
+        if fan_line:
+            print(fan_line)
         try:
             os.remove(state_path)
         except Exception:
             pass
+    elif fan_changed:
+        print("✅ Astra Lab: температура в норме — %s" % time.strftime("%H:%M"))
+        print("• Батарея: %s%% (%s), %s°C; корпус %s°C, max SoC %s°C; RAM свободно %s МБ" % (
+            "%d" % level if level is not None else "?", bat_status, fmt(bat_temp), fmt(skin), fmt(soc_max),
+            mem_avail_mb if mem_avail_mb is not None else "?"))
+        print(fan_line)
+        state.update({"fan_fast": False})
+        save_state(state)
 PY

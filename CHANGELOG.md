@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.7] — 2026-12-20
+
+Auto-restore of the balanced cooling mode after recovery.
+
+### Changed
+- `resource_watchdog.sh`: `RES_FAN_RESTORE` now defaults to **1** (was 0). When temperature returns to normal after a fast-cooling trigger, the watchdog switches `cn.nubia.fan` back to "Сбалансированное рассеяние тепла" / "Balanced heat dissipation" (same UI automation: wake → FanModeChooseActivity → tap row → verify → HOME) and reports it; `RES_FAN_RESTORE=0` disables auto-restore. Docs RU/EN/HI and READMEs updated (v1.0.7).
+- Fan actions are now independent of the 1-hour alert cooldown: if temperature crosses the threshold while an alert cooldown is active (e.g. the 15:03 RAM alert), the watchdog still switches to fast cooling immediately and sends a short temperature notice; restore happens as soon as temperature is normal again, even if RAM is still below its threshold (e.g. «Мега кодер» keeps MemAvailable low).
+
+### Verified
+- `RES_FAN_TEST=fast` → `fan_mode fast: ok`, `fan_state_of_mode=0`; simulated temp-normal restore with state `{"active": true, "fan_fast": true}` and relaxed thresholds → recovery message with "Охлаждение: возвращён сбалансированный режим (ok)", `fan_state_of_mode=1`.
+- Live run at 15:25 on the device: SoC 89.9 °C (cpu-1-1-1) ≥ 75.0 °C, RAM 126 MB, model «Мега кодер» → alert-cooldown active, but watchdog immediately switched the fan to "Быстрое охлаждение" (`fan_state_of_mode=0`) and wrote `fan_fast: true` to state. State was then reset so the next cron tick delivers the full temperature alert to Telegram.
+- `bash -n` OK; `check_docs.py` OK; `secret_scan.py` 0 hits.
+
 ## [v1.0.6] — 2026-12-20
 
 Auto-cooling: resource-watchdog switches the system cooling fan app to fast cooling on high temperature.
