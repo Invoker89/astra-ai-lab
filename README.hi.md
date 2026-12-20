@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | [English](README.en.md) | **हिन्दी**
 
-**संस्करण: v1.0.4** (20.12.2026) · [Changelog](CHANGELOG.md)
+**संस्करण: v1.0.5** (20.12.2026) · [Changelog](CHANGELOG.md)
 
 Android टैबलेट पर एक लोकल AI-लैब: **Termux + Hermes Agent + Hexagon NPU पर लोकल LLM + Telegram-बॉट + Vision + इमेज जनरेशन + cron/नोटिफिकेशन**।
 
@@ -15,7 +15,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - **Hermes Agent** (NousResearch, v0.23.6 canary) Termux में: टूल्स वाला एजेंट (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` आदि), `127.0.0.1:8642` पर API-सर्वर और `127.0.0.1:9119` पर dashboard। प्रॉम्प्ट में सिर्फ़ लोकल स्किल्स लोड होते हैं (20 cybersecurity, `model-control`, `fetch-page-title`); टोकन बचाने के लिए 44 अनुपयोगी bundled स्किल्स `hermes skills opt-out --remove --yes` से बंद कर दिए गए हैं।
 - **Hexagon NPU पर लोकल LLM**, `llama.cpp` के ज़रिए (b12977 बिल्ड, HTP0:0–3): 8 GGUF मॉडल, स्लॉट («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), 64K कॉन्टेक्स्ट, और `npu-helper.py` के ज़रिए स्विचिंग व टूल प्रोफ़ाइल।
 - **Telegram-बॉट** (`@BotFather`): निजी मैसेज सिर्फ़ अनुमति वाले यूज़र्स को, `api.telegram.org` के ज़रिए long polling (ट्रैफ़िक Shadow Link LinkNET/WARP से जाता है, क्योंकि प्रोवाइडर ने सीधा एक्सेस ब्लॉक किया हुआ है)। बनाई गई files को `telegram_send_file` tool के ज़रिए attachment के रूप में भेजता है (plugin `scripts/plugin-telegram-send/`, `telegram-send` के रूप में enabled): agent असली absolute paths देता है, tool खुद documents भेजता है और असली delivery status लौटाता है; secrets (`.env`, keys, keystore) refuse होते हैं।
-- **Cron, मॉनिटरिंग और नोटिफिकेशन**: gateway के अंदर शेड्यूलर — `health-watchdog` हर 15 मिनट, सुबह का digest 09:00 पर (मॉडल/RAM/SD/गैलरी/Vision/Telegram/VPN, USD/EUR→RUB दरें, चाहें तो मौसम, backup की ताज़गी), ऑटो-बैकअप 09:05 पर (बिना सीक्रेट), `vpn-keeper` हर 5 मिनट (tun0 + Telegram API जाँचता है और बंद होने पर Shadow Link दोबारा जोड़ता है); Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
+- **Cron, मॉनिटरिंग और नोटिफिकेशन**: gateway के अंदर शेड्यूलर — `health-watchdog` हर 15 मिनट, सुबह का digest 09:00 पर (मॉडल/RAM/SD/गैलरी/Vision/Telegram/VPN, USD/EUR→RUB दरें, चाहें तो मौसम, backup की ताज़गी), ऑटो-बैकअप 09:05 पर (बिना सीक्रेट), `vpn-keeper` हर 5 मिनट (tun0 + Telegram API जाँचता है और बंद होने पर Shadow Link दोबारा जोड़ता है), `resource-watchdog` हर 5 मिनट (battery/skin/SoC तापमान, charge, खाली RAM और active model — overheating/कम memory/कम battery पर alert, दोबारा alert घंटे में अधिकतम एक बार, ठीक होने पर सूचना); Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
 - **Vision**: Hexagon NPU पर Qwen3-VL-2B (पोर्ट 8084) + स्मार्ट `vision-proxy.py` (पोर्ट 8083), जो ज़रूरत पड़ने पर मुख्य LLM का on-demand स्वैप करता है।
 - **इमेज जनरेशन**: Adreno GPU पर SD-Turbo / SDXL-Turbo (Vulkan turnip) + Real-ESRGAN ×4 अपस्केल (HQ), helper API `/sd/*` और Hermes प्लगइन `image_gen/local-sd` (टूल `image_generate`)।
 - **Shadow Link 3.6.x** (अलग Android ऐप): LinkNET/DPI-बायपास, एडैप्टिव AUTO, डायग्नोस्टिक लॉग। **सुरक्षा:** टैबलेट पर ADB TCP 5555 सभी non-loopback interfaces के लिए `iptables`/`ip6tables` से बंद है (`autostart.sh` लगाता है); helper `127.0.0.1:5555` से काम करता रहता है।
@@ -88,6 +88,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — जोखिम भरे मॉडल बदलाव पर boot-loop से सुरक्षा (सुरक्षित `npu-active.conf` वापस लौटाता है)।
 - [`scripts/extra/healthcheck.py`](scripts/extra/healthcheck.py) — एक ही command में healthcheck: टैबलेट पर (`python healthcheck.py`) या PC से (`--pc`, `adb forward` के बाद)।
 - [`scripts/extra/vpn_keeper.sh`](scripts/extra/vpn_keeper.sh) — no-agent cron `vpn-keeper` (`*/5 * * * *`) के लिए VPN keeper।
+- [`scripts/extra/resource_watchdog.sh`](scripts/extra/resource_watchdog.sh) — load के समय तापमान (battery/skin/SoC), charge और खाली RAM की निगरानी (no-agent cron `resource-watchdog`, `*/5 * * * *`)।
 - [`scripts/plugin-telegram-send/`](scripts/plugin-telegram-send/) — Hermes plugin `telegram-send`: Telegram में attachments deterministic रूप से भेजने के लिए `telegram_send_file` tool (path checks, 50 MB limit, secrets refuse, असली delivery status)।
 - [`CHANGELOG.md`](CHANGELOG.md) — संस्करण इतिहास; [`scripts/extra/`](scripts/extra/) — सहायक स्क्रिप्ट्स (`chat_api.py`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`, `test_image_tool.py`, `check_docs.py` आदि)।
 

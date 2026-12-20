@@ -32,7 +32,8 @@ copy_file scripts/extra/health_watchdog.sh "$H/scripts/health_watchdog.sh"
 copy_file scripts/extra/morning_digest.sh "$H/scripts/morning_digest.sh"
 copy_file scripts/extra/daily_backup.sh "$H/scripts/daily_backup.sh"
 copy_file scripts/extra/vpn_keeper.sh "$H/scripts/vpn_keeper.sh"
-chmod 755 "$H/scripts/autostart.sh" "$H/scripts/shadow_auto_connect.sh" "$H/scripts/vision-server.sh" "$H/scripts/health_watchdog.sh" "$H/scripts/morning_digest.sh" "$H/scripts/daily_backup.sh" "$H/scripts/vpn_keeper.sh" 2>/dev/null || true
+copy_file scripts/extra/resource_watchdog.sh "$H/scripts/resource_watchdog.sh"
+chmod 755 "$H/scripts/autostart.sh" "$H/scripts/shadow_auto_connect.sh" "$H/scripts/vision-server.sh" "$H/scripts/health_watchdog.sh" "$H/scripts/morning_digest.sh" "$H/scripts/daily_backup.sh" "$H/scripts/vpn_keeper.sh" "$H/scripts/resource_watchdog.sh" 2>/dev/null || true
 copy_file scripts/model-control/model_control.py "$H/skills/model-control/model_control.py"
 copy_file scripts/model-control/SKILL.md "$H/skills/model-control/SKILL.md"
 copy_file scripts/plugin-local-sd/plugin.yaml "$H/plugins/image_gen/local-sd/plugin.yaml"

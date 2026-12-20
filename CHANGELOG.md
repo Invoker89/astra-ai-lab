@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.5] — 2026-12-20
+
+Resource watchdog for temperature, battery charge and free memory under load.
+
+### Added
+- `scripts/extra/resource_watchdog.sh` + no-agent cron **`resource-watchdog`** (`id a00e4d823ff5`, `*/5 * * * *`, deliver telegram): reads battery via `su -c dumpsys battery` (level/status/temperature), thermal zones (`skin-msm-therm` and max of cpu/cpuss/gpuss/aoss/ddr/nsph*/mdmss/video zones), `/proc/meminfo` (MemAvailable, SwapFree) and helper `/status` (active model, job stage, NPU). Defaults: battery ≥40.0 °C, skin ≥40.0 °C, SoC ≥75.0 °C, MemAvailable <400 MB, battery ≤15% and not charging. Alert includes reason, battery/temps/RAM/model and a recommendation; repeat alert at most once per hour (`RES_COOLDOWN=3600`); one recovery message when normal again; silent otherwise. Thresholds overridable via env (`RES_TEMP_WARN`, `RES_SKIN_WARN`, `RES_SOC_WARN`, `RES_MEM_WARN_MB`, `RES_BATTERY_LOW`, `RES_STATE_FILE`); state in `~/.hermes/.resource_watchdog_state`.
+- `scripts/install_termux_files.sh` copies the new script; docs RU/EN/HI (`docs/06-cron-and-notifications.md`) and READMEs updated.
+
+### Verified
+- Recovery path tested with a separate state file and relaxed thresholds → prints the "✅ ресурсы в норме" message and removes the state.
+- Live run at 15:03 with the active «Мега кодер» model: MemAvailable 251–313 MB (swap free ~6.9 GB), battery 100% (full) 30.5 °C, skin 31.2 °C, max SoC ~37 °C → alert produced; `hermes cron run a00e4d823ff5` → `Ran now: succeeded`, `executions.db`: `completed`, `delivery_outcome=delivered`; state file created. Next run 15:05 (silent during the 1-hour cooldown); recovery notice will be sent automatically once RAM/temperature/battery return to normal.
+- `check_docs.py` OK; `secret_scan.py` 0 hits; `bash -n` OK.
+
 ## [v1.0.4] — 2026-12-20
 
 Deterministic Telegram file delivery: tool `telegram_send_file`.
