@@ -37,10 +37,12 @@ copy_file scripts/model-control/model_control.py "$H/skills/model-control/model_
 copy_file scripts/model-control/SKILL.md "$H/skills/model-control/SKILL.md"
 copy_file scripts/plugin-local-sd/plugin.yaml "$H/plugins/image_gen/local-sd/plugin.yaml"
 copy_file scripts/plugin-local-sd/__init__.py "$H/plugins/image_gen/local-sd/__init__.py"
+copy_file scripts/plugin-telegram-send/plugin.yaml "$H/plugins/telegram-send/plugin.yaml"
+copy_file scripts/plugin-telegram-send/__init__.py "$H/plugins/telegram-send/__init__.py"
 for f in "$H/scripts/"*.sh; do [ -f "$f" ] && chmod 755 "$f" 2>/dev/null || true; done
 
 echo "Готово: скрипты/скилл/плагин скопированы в $H."
 echo "Дальше:"
-echo "  1) проверьте ~/.hermes/config.yaml и ~/.hermes/.env (примеры в configs/)"
+echo "  1) проверьте ~/.hermes/config.yaml и ~/.hermes/.env (примеры в configs/); для отправки файлов добавьте 'telegram-send' в plugins.enabled"
 echo "  2) при необходимости: hermes cron create ... (см. docs/06-cron-and-notifications.md)"
 echo "  3) перезапуск gateway: python /data/local/tmp/restart_gateway.py (или перезагрузка)"

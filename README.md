@@ -2,7 +2,7 @@
 
 🌐 **Русский** | [English](README.en.md) | [हिन्दी](README.hi.md)
 
-**Версия: v1.0.3** (20.12.2026) · [История изменений](CHANGELOG.md)
+**Версия: v1.0.4** (20.12.2026) · [История изменений](CHANGELOG.md)
 
 Локальная AI-лаборатория на Android-планшете: **Termux + Hermes Agent + локальные LLM на Hexagon NPU + Telegram-бот + Vision + генерация изображений + cron/уведомления**.
 
@@ -14,7 +14,7 @@
 
 - **Hermes Agent** (NousResearch, v0.23.6 canary) в Termux: агент с инструментами (`terminal`, `file`, `browser`, `web`, `code_execution`, `cronjob`, `vision`, `image_gen`, `tts`, `delegation` и др.), API-сервер на `127.0.0.1:8642`, дашборд на `127.0.0.1:9119`. В промпт загружаются только локальные скиллы (20 cybersecurity, `model-control`, `fetch-page-title`); 44 неиспользуемых bundled-скилла отключены через `hermes skills opt-out --remove --yes` для экономии токенов.
 - **Локальные LLM на Hexagon NPU** через `llama.cpp` (сборка b12977, HTP0:0–3): 8 GGUF-моделей, слоты («Умный универсал» GPT-OSS-20B MXFP4, «Быстрый универсал» Qwen3-30B-A3B, «Мега кодер», «Кибербез», «Универсал 14B», «Агент-резерв», «Быстрый резерв», «Тест 0.5B»), контекст 64K, переключение и профили инструментов через `npu-helper.py`.
-- **Telegram-бот** (`@BotFather`): личные сообщения только разрешённым пользователям, long polling через `api.telegram.org` (трафик идёт через Shadow Link LinkNET/WARP, т.к. прямой доступ заблокирован провайдером). Присылает созданные файлы вложениями, если агент ставит строки `MEDIA:/абсолютный/путь` (правило «File delivery» в `SOUL.md`; секреты не отправляются).
+- **Telegram-бот** (`@BotFather`): личные сообщения только разрешённым пользователям, long polling через `api.telegram.org` (трафик идёт через Shadow Link LinkNET/WARP, т.к. прямой доступ заблокирован провайдером). Присылает созданные файлы вложениями через инструмент `telegram_send_file` (плагин `scripts/plugin-telegram-send/`, включён как `telegram-send`): агент передаёт реальные абсолютные пути, инструмент сам отправляет документы и возвращает фактический результат; секреты (`.env`, ключи, keystore) отклоняются.
 - **Cron, мониторинг и уведомления**: планировщик внутри gateway — `health-watchdog` каждые 15 мин, утренний дайджест в 09:00 (модель/RAM/SD/галерея/Vision/Telegram/VPN, курсы USD/EUR→RUB, погода по желанию, свежесть бэкапа), автобэкап в 09:05 (без секретов), `vpn-keeper` каждые 5 мин (проверяет `tun0` + Telegram API и переподключает Shadow Link при обрыве); доставка в Telegram (в т.ч. no-agent скрипты и напоминания).
 - **Vision**: Qwen3-VL-2B на Hexagon NPU (порт 8084) + умный `vision-proxy.py` (порт 8083) с on-demand свопом основной LLM.
 - **Генерация изображений**: SD-Turbo / SDXL-Turbo на Adreno GPU (Vulkan turnip) + Real-ESRGAN ×4 апскейл (HQ), helper API `/sd/*` и плагин Hermes `image_gen/local-sd` (инструмент `image_generate`).
@@ -88,6 +88,7 @@
 - [`scripts/bootloop_guard.py`](scripts/bootloop_guard.py) — страховка от boot-loop при рискованной смене модели (возврат безопасного `npu-active.conf`).
 - [`scripts/extra/healthcheck.py`](scripts/extra/healthcheck.py) — healthcheck одной командой: на планшете (`python healthcheck.py`) или с ПК (`--pc`, после `adb forward`).
 - [`scripts/extra/vpn_keeper.sh`](scripts/extra/vpn_keeper.sh) — VPN keeper для no-agent cron `vpn-keeper` (`*/5 * * * *`).
+- [`scripts/plugin-telegram-send/`](scripts/plugin-telegram-send/) — плагин Hermes `telegram-send`: инструмент `telegram_send_file` для детерминированной отправки файлов в Telegram вложениями (проверка путей, лимит 50 МБ, запрет секретов, фактический статус доставки).
 - [`CHANGELOG.md`](CHANGELOG.md) — история версий; [`scripts/extra/`](scripts/extra/) — вспомогательные скрипты (`chat_api.py`, `run-job.sh`, `pack-vk.sh`, `test_vision_tool.py`, `test_image_tool.py`, `check_docs.py` и др.).
 
 ## Быстрый старт (кратко)

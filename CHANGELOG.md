@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.4] — 2026-12-20
+
+Deterministic Telegram file delivery: tool `telegram_send_file`.
+
+### Why
+- The v1.0.3 SOUL-only rule was not reliable: after `/new` the model (Qwen3-Coder-30B «Мега кодер») emitted `MEDIA:` lines with invented names (`first.txt`, `second.txt`, `third.txt` — gateway logged `Skipping MEDIA directive path (not found on this host)` and dropped the response), then pasted file contents and claimed "files sent" without any `MEDIA:` tag. GPT-OSS-20B with `reasoning_effort: low` had also ignored the hint earlier.
+
+### Added
+- Hermes plugin `scripts/plugin-telegram-send/` (`plugin.yaml`, `__init__.py`) → `~/.hermes/plugins/telegram-send/`, enabled as `telegram-send` in `plugins.enabled`. Registers tool **`telegram_send_file`** (toolset `telegram_send`): accepts `paths` (array of absolute paths) or `path` plus optional `caption`, validates files (exists, non-empty, ≤50 MB), refuses secrets (`.env`, `api_server_key.txt`, `hf_token.txt`, `dashboard_token.txt`, `*.key/*.pem/*.keystore/*.jks/*.p12/*.pfx`, `id_rsa*`), sends real attachments via `hermes send -t telegram "MEDIA:<path>"`, and returns the actual `{"ok": true, "sent": [...], "failed": [...]}`. `telegram_send` added to `platform_toolsets.api_server` (tool works on all platforms; on Telegram it is auto-enabled).
+- `SOUL.md` (and `configs/SOUL.example.md`) now requires: on file requests first locate exact paths (`ls`), then call `telegram_send_file` with `paths` (use `tool_search`/`tool_describe` if not listed), report success only on `ok: true`, never invent names or paste contents; `MEDIA:` lines are only a fallback. Existing sessions need `/new`.
+- `scripts/install_termux_files.sh` copies the plugin; `configs/config.example.yaml` includes `telegram-send` and `telegram_send`; docs RU/EN/HI (`docs/11-troubleshooting.md`) rewritten for the tool-based fix.
+
+### Verified
+- Direct handler test: `{"ok": true, "count": 1, ...}` for `hermes_file_send_test.txt`; secret test `.env` → `refused: secret/key files cannot be sent to chat`.
+- End-to-end via gateway API agent: `tool_search` → `tool_describe` → `telegram_send_file({"paths": [...], "caption": ...})` → result `{"ok": true, ...}` (113-byte test file delivered), then `ls` check; response reported real size.
+- Real files delivered: `README.md` (953 B), `cve_2026_25262_exploit.py` (764 B), `frp_flag_injection.py` (701 B) — all `ok: true`.
+- Gateway restarted (pid 11685), `hermes plugins list` shows `telegram-send enabled`, `hermes tools list --platform telegram|api_server` shows `telegram_send enabled`, Telegram polling connected.
+- Morning cron check (2026-12-20): `morning-digest` last ok 09:00:37, `daily-backup` last ok 09:05:53 (archive `hermes-cfg-20261220-090536.tar.gz`, 335 538 B, no secrets), `health-watchdog` and `vpn-keeper` ok; PC pull at 10:00 was skipped because the PC had rebooted and the tablet was not connected by USB — pulled manually at 14:34: `verify: ... members=276 bytes=1097983 OK`.
+- `check_docs.py` OK, `secret_scan.py` 0 hits.
+
 ## [v1.0.3] — 2026-12-20
 
 Sending created files through Telegram.

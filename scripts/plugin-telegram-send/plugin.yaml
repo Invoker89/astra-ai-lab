@@ -1,0 +1,7 @@
+name: telegram-send
+version: 1.0.0
+description: "Отправка файлов пользователю в Telegram вложением (документом) через Bot API / hermes send."
+author: local
+kind: standalone
+provides_tools:
+  - telegram_send_file

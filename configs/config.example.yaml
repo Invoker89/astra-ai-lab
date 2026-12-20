@@ -50,6 +50,8 @@ image_gen:
 plugins:
   enabled:
   - image_gen/local-sd
+  # Детерминированная отправка файлов в Telegram: инструмент telegram_send_file (scripts/plugin-telegram-send).
+  - telegram-send
 
 # Профиль инструментов для API-сервера (набор меняется helper'ом под модель).
 platform_toolsets:
@@ -65,6 +67,7 @@ platform_toolsets:
   - memory
   - session_search
   - skills
+  - telegram_send
   - terminal
   - todo
   - tts
