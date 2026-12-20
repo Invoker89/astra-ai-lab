@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.6] — 2026-12-20
+
+Auto-cooling: resource-watchdog switches the system cooling fan app to fast cooling on high temperature.
+
+### Added
+- `resource_watchdog.sh` now performs a best-effort fan action when the alert reason is temperature (battery ≥40.0 °C, skin ≥40.0 °C or SoC ≥75.0 °C), controlled by `RES_FAN_LAUNCH=1` (default on; `0` disables): wakes screen (`KEYCODE_WAKEUP`), dismisses keyguard, opens `cn.nubia.fan/.components.FanModeChooseActivity` (`am start -a cn.nubia.fan.action.FAN_MODE_CHOOSE_ACTIVITY`), dumps UI via `uiautomator dump`, finds the row titled "Быстрое охлаждение" / "Fast cooling", taps it, verifies `checked=true`, and returns HOME; the alert includes a "Cooling: …" line (or failure reason). `RES_FAN_RESTORE=1` (default off) switches back to "Сбалансированное рассеяние тепла" / "Balanced heat dissipation" on recovery. Manual test hook: `RES_FAN_TEST=fast|balanced bash ~/.hermes/scripts/resource_watchdog.sh`.
+- Docs RU/EN/HI (`docs/06-cron-and-notifications.md`), READMEs updated (v1.0.6).
+
+### Verified
+- Device package `cn.nubia.fan` (system priv-app NBFan) has activities `FanModeChooseActivity`, `GameFanSettingsActivity`, `LiquidCoolingSettingActivity`, service `FanService`; UI "Схема питания" offers "Сбалансированное рассеяние тепла" (checked originally) and "Быстрое охлаждение".
+- `RES_FAN_TEST=fast` → `fan_mode fast: ok`, `fan_state_of_mode=0`; `RES_FAN_TEST=balanced` → `fan_mode balanced: ok`, `fan_state_of_mode=1` (original balanced mode restored after tests). `RES_FAN_TEST` requires an unlocked screen and root (`su`); with a secure PIN lock the UI step fails gracefully and the alert still reports the reason.
+- `bash -n` OK; `check_docs.py` OK; `secret_scan.py` 0 hits.
+
 ## [v1.0.5] — 2026-12-20
 
 Resource watchdog for temperature, battery charge and free memory under load.

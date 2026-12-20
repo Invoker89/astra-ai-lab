@@ -6,11 +6,15 @@
 # Thresholds can be overridden via env for manual testing:
 #   RES_TEMP_WARN=40.0 RES_SKIN_WARN=40.0 RES_SOC_WARN=75.0 RES_MEM_WARN_MB=400
 #   RES_BATTERY_LOW=15 RES_COOLDOWN=3600 RES_STATE_FILE=...
+#   RES_FAN_LAUNCH=1 (switch cooling fan app to "Быстрое охлаждение" on high temp)
+#   RES_FAN_RESTORE=0 (return to "Сбалансированное рассеяние тепла" on recovery)
+# Manual fan test: RES_FAN_TEST=fast|balanced bash resource_watchdog.sh
 export HOME=/data/data/com.termux/files/home
 export PREFIX=/data/data/com.termux/files/usr
 export PATH="$PREFIX/bin:/system/bin:$PATH"
 python - <<'PY'
 import glob, json, os, re, subprocess, time, urllib.request
+import xml.etree.ElementTree as ET
 
 home = os.environ.get("HOME", "/data/data/com.termux/files/home")
 hermes = os.path.join(home, ".hermes")
@@ -28,6 +32,10 @@ SOC_WARN = envf("RES_SOC_WARN", 75.0)
 MEM_WARN_MB = envf("RES_MEM_WARN_MB", 400)
 BATTERY_LOW = envf("RES_BATTERY_LOW", 15)
 COOLDOWN = envf("RES_COOLDOWN", 3600)
+FAN_LAUNCH = str(os.environ.get("RES_FAN_LAUNCH", "1")).strip().lower() not in ("0", "false", "no", "off")
+FAN_RESTORE = str(os.environ.get("RES_FAN_RESTORE", "0")).strip().lower() in ("1", "true", "yes", "on")
+FAST_TITLES = {"Быстрое охлаждение", "Fast cooling"}
+BALANCED_TITLES = {"Сбалансированное рассеяние тепла", "Balanced heat dissipation"}
 
 def sh(cmd, timeout=8):
     try:
@@ -35,6 +43,65 @@ def sh(cmd, timeout=8):
         return r.stdout or ""
     except Exception:
         return ""
+
+def _fan_set(titles):
+    """Open cn.nubia.fan FanModeChooseActivity and select the row with one of titles."""
+    try:
+        sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start -a cn.nubia.fan.action.FAN_MODE_CHOOSE_ACTIVITY", timeout=10)
+        time.sleep(2.0)
+        def dump():
+            x = sh("uiautomator dump /data/local/tmp/ui_fan_wd.xml >/dev/null 2>&1; cat /data/local/tmp/ui_fan_wd.xml", timeout=12)
+            a, b = x.find("<"), x.rfind(">")
+            return ET.fromstring(x[a:b+1]) if a >= 0 and b > a else None
+        def find_row(root):
+            parents = {c: p for p in root.iter() for c in p}
+            for n in root.iter("node"):
+                if (n.attrib.get("text") or "").strip() in titles:
+                    r = n
+                    while r is not None and r.attrib.get("clickable") != "true":
+                        r = parents.get(r)
+                    if r is not None:
+                        return r
+                    p = parents.get(n)
+                    return p if p is not None else n
+            return None
+        root = dump()
+        if root is None:
+            sh("input keyevent KEYCODE_HOME")
+            return "ui_dump_failed"
+        row = find_row(root)
+        if row is None:
+            sh("input keyevent KEYCODE_HOME")
+            return "ui_not_found"
+        if any(c.attrib.get("checked") == "true" for c in row.iter("node")):
+            sh("input keyevent KEYCODE_HOME")
+            return "already"
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", row.attrib.get("bounds", ""))
+        if not m:
+            sh("input keyevent KEYCODE_HOME")
+            return "no_bounds"
+        x1, y1, x2, y2 = map(int, m.groups())
+        sh("input tap %d %d" % ((x1 + x2) // 2, (y1 + y2) // 2))
+        time.sleep(1.5)
+        root2 = dump()
+        ok = False
+        if root2 is not None:
+            row2 = find_row(root2)
+            ok = row2 is not None and any(c.attrib.get("checked") == "true" for c in row2.iter("node"))
+        sh("input keyevent KEYCODE_HOME")
+        return "ok" if ok else "tap_unverified"
+    except Exception as exc:
+        try:
+            sh("input keyevent KEYCODE_HOME")
+        except Exception:
+            pass
+        return "error:%s" % type(exc).__name__
+
+_fan_test = os.environ.get("RES_FAN_TEST", "").strip().lower()
+if _fan_test in ("fast", "balanced"):
+    res = _fan_set(FAST_TITLES if _fan_test == "fast" else BALANCED_TITLES)
+    print("fan_mode %s: %s" % (_fan_test, res))
+    raise SystemExit(0)
 
 # --- battery via dumpsys (root) ---
 bat = {}
@@ -108,12 +175,13 @@ def fmt(v):
     return "?" if v is None else "%.1f" % v
 
 reasons = []
+temp_hot = False
 if bat_temp is not None and bat_temp >= TEMP_WARN:
-    reasons.append("батарея %.1f°C ≥ %.1f°C" % (bat_temp, TEMP_WARN))
+    reasons.append("батарея %.1f°C ≥ %.1f°C" % (bat_temp, TEMP_WARN)); temp_hot = True
 if skin is not None and skin >= SKIN_WARN:
-    reasons.append("корпус %.1f°C ≥ %.1f°C" % (skin, SKIN_WARN))
+    reasons.append("корпус %.1f°C ≥ %.1f°C" % (skin, SKIN_WARN)); temp_hot = True
 if soc_max is not None and soc_max >= SOC_WARN:
-    reasons.append("SoC %.1f°C (%s) ≥ %.1f°C" % (soc_max, soc_zone, SOC_WARN))
+    reasons.append("SoC %.1f°C (%s) ≥ %.1f°C" % (soc_max, soc_zone, SOC_WARN)); temp_hot = True
 if mem_avail_mb is not None and mem_avail_mb < MEM_WARN_MB:
     reasons.append("RAM свободно %d МБ < %d МБ" % (mem_avail_mb, MEM_WARN_MB))
 if level is not None and level <= BATTERY_LOW and not charging:
@@ -138,9 +206,20 @@ if reasons:
         print("• RAM: свободно %s МБ, swap свободно %s МБ" % (
             mem_avail_mb if mem_avail_mb is not None else "?", swap_free_mb if swap_free_mb is not None else "?"))
         print("• Модель: %s (job=%s, NPU=%s)" % (model_name, job_stage, "ok" if npu_ok else "?"))
+        fan_fast = bool(state.get("fan_fast"))
+        if temp_hot and FAN_LAUNCH:
+            res = _fan_set(FAST_TITLES)
+            if res == "ok":
+                print("• Охлаждение: включён режим «Быстрое охлаждение» в приложении вентилятора")
+                fan_fast = True
+            elif res == "already":
+                print("• Охлаждение: режим «Быстрое охлаждение» уже включён")
+                fan_fast = True
+            else:
+                print("• Охлаждение: не удалось переключить режим (%s)" % res)
         print("Рекомендация: дать планшету остыть, снизить нагрузку или сменить модель на более лёгкую; следить за зарядкой.")
         try:
-            json.dump({"last_alert": now, "active": True}, open(state_path, "w", encoding="utf-8"))
+            json.dump({"last_alert": now, "active": True, "fan_fast": fan_fast}, open(state_path, "w", encoding="utf-8"))
         except Exception:
             pass
 else:
@@ -150,6 +229,9 @@ else:
             "%d" % level if level is not None else "?", bat_status, fmt(bat_temp), fmt(skin), fmt(soc_max)))
         print("• RAM: свободно %s МБ, swap свободно %s МБ; модель: %s" % (
             mem_avail_mb if mem_avail_mb is not None else "?", swap_free_mb if swap_free_mb is not None else "?", model_name))
+        if state.get("fan_fast") and FAN_RESTORE:
+            res = _fan_set(BALANCED_TITLES)
+            print("• Охлаждение: возвращён сбалансированный режим (%s)" % res)
         try:
             os.remove(state_path)
         except Exception:
