@@ -2,6 +2,20 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.8] — 2026-12-20
+
+Shadow Link updated on the tablet from 3.6.5 to **3.7.16**.
+
+### Changed
+- Installed `shadow-link-3.7.16-arm64-v8a.apk` on the tablet via `adb install -r` (versionCode 107, build #63; package `io.github.ewenloy.byedpixtg`, settings preserved). Downloaded from the private `Invoker89/shadow-link` release; SHA-256 of the APK matches the release digest (`6f804c7a…664e`). The previous 3.6.5 APK (42,510,374 B) and the new 3.7.16 APK were archived in the PC backup `backup-20261217-post-root/shadow-link/`.
+- Docs RU/EN/HI `docs/09-shadow-link-and-network.md` updated to v3.7.x: new features (LinkNET profiles/background switch, encrypted backup, DoH status, Zapret2/QUIC probe, Blockcheck2, hostlist profiles, stealth preset, DPI traffic log screen, YouTube quick tile/shortcut, DNS/DoH/IPv6/QUIC fixes, parallel InnerTube clients in 3.7.16), install recommendation 3.7.16; READMEs updated (v1.0.8).
+
+### Verified
+- `adb install -r` → `Success`; `dumpsys package` → `versionName=3.7.16`, `versionCode=107`; processes `io.github.ewenloy.byedpixtg` and `:vpn` are running.
+- After the update the tunnel went down (expected); `shadow_auto_connect.sh` opened the new UI, tapped `ПОДКЛЮЧИТЬ` (744,646) → `tun0` up, Telegram API 302 after 1 s. Shortly after reconnect DNS/curl was transiently unavailable (8 s timeouts at 20:11:40); once the new tunnel stabilized (`nova_diagnostic_log` 20:12:03 MSK: "Туннель стабилен … backend=WARP"), DNS and API returned.
+- Final checks at 20:13 MSK: 3× `curl https://api.telegram.org/` → 302 in 0.34–0.37 s; `healthcheck.py` tablet → 8 OK / 0 FAIL (helper/NPU/gateway, SD 4/4, vision-proxy, API 200, Telegram API 302, tun0 up, backup, cron jobs); gateway `Telegram polling recovered: getUpdates progressing (generation 3)` at 20:11:15; PC healthcheck 6 OK / 0 FAIL.
+- `check_docs.py` OK; `secret_scan.py` 0 hits.
+
 ## [v1.0.7] — 2026-12-20
 
 Auto-restore of the balanced cooling mode after recovery.

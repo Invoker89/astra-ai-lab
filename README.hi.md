@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | [English](README.en.md) | **हिन्दी**
 
-**संस्करण: v1.0.7** (20.12.2026) · [Changelog](CHANGELOG.md)
+**संस्करण: v1.0.8** (20.12.2026) · [Changelog](CHANGELOG.md)
 
 Android टैबलेट पर एक लोकल AI-लैब: **Termux + Hermes Agent + Hexagon NPU पर लोकल LLM + Telegram-बॉट + Vision + इमेज जनरेशन + cron/नोटिफिकेशन**।
 
@@ -18,7 +18,7 @@ Android टैबलेट पर एक लोकल AI-लैब: **Termux + H
 - **Cron, मॉनिटरिंग और नोटिफिकेशन**: gateway के अंदर शेड्यूलर — `health-watchdog` हर 15 मिनट, सुबह का digest 09:00 पर (मॉडल/RAM/SD/गैलरी/Vision/Telegram/VPN, USD/EUR→RUB दरें, चाहें तो मौसम, backup की ताज़गी), ऑटो-बैकअप 09:05 पर (बिना सीक्रेट), `vpn-keeper` हर 5 मिनट (tun0 + Telegram API जाँचता है और बंद होने पर Shadow Link दोबारा जोड़ता है), `resource-watchdog` हर 5 मिनट (battery/skin/SoC तापमान, charge, खाली RAM और active model — overheating/कम memory/कम battery पर alert, दोबारा alert घंटे में अधिकतम एक बार, ठीक होने पर सूचना; ≥40 °C पर system «Cooling fan» ऐप `cn.nubia.fan` को «Fast cooling» मोड में बदलता है और ठंडा होने पर «Balanced heat dissipation» पर वापस लौटाता है); Telegram पर डिलीवरी (no-agent स्क्रिप्ट और रिमाइंडर भी शामिल)।
 - **Vision**: Hexagon NPU पर Qwen3-VL-2B (पोर्ट 8084) + स्मार्ट `vision-proxy.py` (पोर्ट 8083), जो ज़रूरत पड़ने पर मुख्य LLM का on-demand स्वैप करता है।
 - **इमेज जनरेशन**: Adreno GPU पर SD-Turbo / SDXL-Turbo (Vulkan turnip) + Real-ESRGAN ×4 अपस्केल (HQ), helper API `/sd/*` और Hermes प्लगइन `image_gen/local-sd` (टूल `image_generate`)।
-- **Shadow Link 3.6.x** (अलग Android ऐप): LinkNET/DPI-बायपास, एडैप्टिव AUTO, डायग्नोस्टिक लॉग। **सुरक्षा:** टैबलेट पर ADB TCP 5555 सभी non-loopback interfaces के लिए `iptables`/`ip6tables` से बंद है (`autostart.sh` लगाता है); helper `127.0.0.1:5555` से काम करता रहता है।
+- **Shadow Link 3.7.16** (अलग Android ऐप, versionCode 107): LinkNET/DPI-बायपास, एडैप्टिव AUTO, network profiles + tunnel में switching, stealth preset, DPI traffic log, डायग्नोस्टिक लॉग। **सुरक्षा:** टैबलेट पर ADB TCP 5555 सभी non-loopback interfaces के लिए `iptables`/`ip6tables` से बंद है (`autostart.sh` लगाता है); helper `127.0.0.1:5555` से काम करता रहता है।
 
 ## आर्किटेक्चर और पोर्ट
 

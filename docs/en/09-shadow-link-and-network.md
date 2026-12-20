@@ -14,13 +14,14 @@ With our provider, `api.telegram.org` (and some other resources) is blocked at t
 | **Shadow Link → LinkNET/WARP (RU)** | `api.telegram.org` responds `302` in ~0.25–0.34 s — **working option** |
 | External SOCKS/HTTP proxy or VPS | an alternative if you have one; set via `HTTPS_PROXY`/`ALL_PROXY` in the gateway environment |
 
-## Shadow Link (v3.6.x)
+## Shadow Link (v3.7.x)
 
-The **Shadow Link** app (`io.github.ewenloy.byedpixtg`) is the author's separate Android project (sources and releases are in the private GitHub repository `Invoker89/shadow-link`; its code is not in this public repository). The lab uses version **3.6.5** (versionCode 83).
+The **Shadow Link** app (`io.github.ewenloy.byedpixtg`) is the author's separate Android project (sources and releases are in the private GitHub repository `Invoker89/shadow-link`; its code is not in this public repository). The lab uses version **3.7.16** (versionCode 107, build #63; updated 2026-12-20 from 3.6.5). A backup APK of 3.6.5 is kept in the PC backup.
 
-What matters in 3.6.x:
+What matters in 3.7.x:
 
-- **LinkNET/WARP** — the main mode for the Telegram Bot API. Choose the mode "Tunnel · LinkNET" and the exit **WARP (RU)** (or another available one).
+- **LinkNET/WARP** — the main mode for the Telegram Bot API. Choose the mode "Tunnel · LinkNET" and the exit **WARP (RU)** (or another available one). Since 3.6.6: full LinkNET network profiles with background switching inside the tunnel (without dropping the VPN), encrypted full backup, auto-MTU, DoH recheck/status.
+- **New in 3.7.x:** Zapret2 strategy pack + QUIC probe, Blockcheck2 classifier/autotune, hostlist domain profiles; stealth preset (VLESS Reality/MASQUE, rotating SNI, generated AWG obfuscation); **DPI traffic log** screen (OPEN/FIRST/FLOW/STALL/RETRY/CLOSE, host, bytes, TTFB, rate, errors; share/clear) and inclusion of the DPI log in saved logs; hybrid quick-settings tile / "YouTube via LinkNET" shortcut (switch mode → start tunnel → open YouTube); DNS/DoH, IPv6 and QUIC/UDP fixes, closing stalled small googlevideo connections, parallel InnerTube client queries in 3.7.16. For the Telegram Bot API, "Tunnel · LinkNET" + WARP RU/AUTO is still enough; the stealth preset is a separate mode for DPI bypass on other services.
 - **AUTO (adaptive)** — remembers the last successful exit in `files/exit_region.json` (`{"region":"auto","auto_preferred_exit":"ru"}`) and tries it first when connecting; on failure it goes through the other modes (MASQUE → WARP AWG, etc.). On our network, WARP RU comes up reliably; MASQUE attempts may time out — that is normal, AUTO falls back to WARP.
 - **Battery optimization exemption** is requested when the app is opened: allow it (`io.github.ewenloy.byedpixtg` should appear in `dumpsys deviceidle whitelist`). Without this, Android may put the VPN to sleep in the background.
 - **Diagnostic log**: enable the debug log (in the app/via settings). The settings file on the device:
@@ -31,7 +32,7 @@ What matters in 3.6.x:
 
 ## Setting Up the Network for Telegram (Step by Step)
 
-1. Install the Shadow Link APK (version ≥3.6.2 with adaptive AUTO and the layout fix; 3.6.5 recommended).
+1. Install the Shadow Link APK (current recommendation — **3.7.16**, versionCode 107; use `arm64-v8a` for the tablet; `adb install -r` preserves settings on update).
 2. Open the app and allow the Android VPN connection.
 3. In the settings:
    - Mode: **Tunnel (VPN)** (`byedpi_mode=vpn`);

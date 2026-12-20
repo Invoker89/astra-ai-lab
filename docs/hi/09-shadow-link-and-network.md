@@ -14,13 +14,14 @@
 | **Shadow Link → LinkNET/WARP (RU)** | `api.telegram.org` ~0.25–0.34 s में `302` देता है — **काम करने वाला विकल्प** |
 | बाहरी SOCKS/HTTP proxy या VPS | अगर उपलब्ध हो तो विकल्प; gateway के environment में `HTTPS_PROXY`/`ALL_PROXY` से set करें |
 
-## Shadow Link (v3.6.x)
+## Shadow Link (v3.7.x)
 
-**Shadow Link** app (`io.github.ewenloy.byedpixtg`) लेखक का अलग Android project है (source और releases private GitHub repo `Invoker89/shadow-link` में; इस public repo में उसका code नहीं है)। Lab में version **3.6.5** (versionCode 83) इस्तेमाल होता है।
+**Shadow Link** app (`io.github.ewenloy.byedpixtg`) लेखक का अलग Android project है (source और releases private GitHub repo `Invoker89/shadow-link` में; इस public repo में उसका code नहीं है)। Lab में version **3.7.16** (versionCode 107, build #63; 20.12.2026 को 3.6.5 से updated) इस्तेमाल होता है। 3.6.5 APK का backup PC backup में रखा है।
 
-3.6.x में क्या ज़रूरी है:
+3.7.x में क्या ज़रूरी है:
 
-- **LinkNET/WARP** — Telegram Bot API के लिए main mode। «Туннель · LinkNET» mode चुनें और exit **WARP (RU)** (या दूसरा उपलब्ध)।
+- **LinkNET/WARP** — Telegram Bot API के लिए main mode। «Туннель · LinkNET» mode चुनें और exit **WARP (RU)** (या दूसरा उपलब्ध)। 3.6.6+ में LinkNET network profiles और tunnel में background switching (VPN बिना drop), encrypted full backup, auto-MTU, DoH recheck/status जोड़े गए।
+- **3.7.x में नया:** Zapret2 strategy pack + QUIC probe, Blockcheck2 classifier/autotune, hostlist domain profiles; stealth preset (VLESS Reality/MASQUE, rotating SNI, generated AWG obfuscation); **DPI traffic log** screen (OPEN/FIRST/FLOW/STALL/RETRY/CLOSE, host, bytes, TTFB, rate, errors; share/clear) और saved logs में DPI log; hybrid quick-settings tile / «YouTube via LinkNET» shortcut (mode switch → tunnel start → YouTube open); DNS/DoH, IPv6 और QUIC/UDP fixes, stalled छोटे googlevideo connections की cleanup, 3.7.16 में parallel InnerTube client queries. Telegram Bot API के लिए «Туннель · LinkNET» + WARP RU/AUTO ही काफ़ी है; stealth preset दूसरे services के DPI bypass के लिए अलग mode है।
 - **AUTO (adaptive)** — आख़िरी successful exit को `files/exit_region.json` में याद रखता है (`{"region":"auto","auto_preferred_exit":"ru"}`) और connect होते समय पहले उसे try करता है; fail होने पर बाकी modes (MASQUE → WARP AWG आदि) आज़माता है। हमारे network पर WARP RU स्थिर रूप से उठता है; MASQUE की कोशिशें timeout से fail हो सकती हैं — यह normal है, AUTO WARP पर चला जाता है।
 - **Battery optimization से exception** app खोलते समय माँगा जाता है: allow करें (`dumpsys deviceidle whitelist` में `io.github.ewenloy.byedpixtg` दिखना चाहिए)। इसके बिना Android background में VPN को सुला सकता है।
 - **Diagnostic log**: debug log चालू करें (app में/या settings से)। Device पर settings file:
@@ -31,7 +32,7 @@
 
 ## Telegram के लिए network setup (step by step)
 
-1. Shadow Link APK install करें (version ≥3.6.2, जिसमें adaptive AUTO और layout fix है; 3.6.5 recommended)।
+1. Shadow Link APK install करें (current recommendation — **3.7.16**, versionCode 107; टैबलेट के लिए `arm64-v8a`; update पर `adb install -r` settings सुरक्षित रखता है)।
 2. App खोलें, Android की VPN connection allow करें।
 3. Settings में:
    - Mode: **Туннель (VPN)** (`byedpi_mode=vpn`)।

@@ -2,7 +2,7 @@
 
 🌐 [Русский](README.md) | **English** | [हिन्दी](README.hi.md)
 
-**Version: v1.0.7** (2026-12-20) · [Changelog](CHANGELOG.md)
+**Version: v1.0.8** (2026-12-20) · [Changelog](CHANGELOG.md)
 
 Local AI lab on an Android tablet: **Termux + Hermes Agent + local LLMs on Hexagon NPU + Telegram bot + Vision + image generation + cron/notifications**.
 
@@ -18,7 +18,7 @@ The project is built from a working configuration on a **RedMagic Astra tablet (
 - **Cron, monitoring, and notifications**: a scheduler inside the gateway — `health-watchdog` every 15 min, morning digest at 09:00 (model/RAM/SD/gallery/Vision/Telegram/VPN, USD/EUR→RUB rates, optional weather, backup freshness), auto-backup at 09:05 (no secrets), `vpn-keeper` every 5 min (checks `tun0` + Telegram API and reconnects Shadow Link on failure), `resource-watchdog` every 5 min (battery/skin/SoC temperature, charge, free RAM and active model — alert on overheating/low memory/low battery, repeat at most once per hour, recovery notice; at ≥40 °C it switches the system "Cooling fan" app `cn.nubia.fan` to "Fast cooling" and returns to "Balanced heat dissipation" after cooling down); delivery to Telegram (including no-agent scripts and reminders).
 - **Vision**: Qwen3-VL-2B on Hexagon NPU (port 8084) + smart `vision-proxy.py` (port 8083) with on-demand swapping of the main LLM.
 - **Image generation**: SD-Turbo / SDXL-Turbo on the Adreno GPU (Vulkan turnip) + Real-ESRGAN ×4 upscale (HQ), helper API `/sd/*`, and Hermes plugin `image_gen/local-sd` (tool `image_generate`).
-- **Shadow Link 3.6.x** (separate Android app): LinkNET/DPI bypass, adaptive AUTO, diagnostic log. **Security:** ADB TCP 5555 on the tablet is blocked by `iptables`/`ip6tables` on every non-loopback interface (installed by `autostart.sh`); the helper keeps using `127.0.0.1:5555`.
+- **Shadow Link 3.7.16** (separate Android app, versionCode 107): LinkNET/DPI bypass, adaptive AUTO, network profiles with in-tunnel switching, stealth preset, DPI traffic log, diagnostic log. **Security:** ADB TCP 5555 on the tablet is blocked by `iptables`/`ip6tables` on every non-loopback interface (installed by `autostart.sh`); the helper keeps using `127.0.0.1:5555`.
 
 ## Architecture and ports
 
