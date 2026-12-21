@@ -53,6 +53,39 @@ try:
 except Exception:
     pass
 print("• VPN tun0: %s" % ("ok" if tun else "нет"))
+# Батарея и заряд (root: dumpsys battery; Termux без root не читает /sys/class/power_supply)
+bat = {}
+try:
+    _r = subprocess.run(["su", "-c", "dumpsys battery"], capture_output=True, text=True, timeout=8)
+    for line in (_r.stdout or "").splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            bat[k.strip().lower()] = v.strip()
+except Exception:
+    pass
+def _num(d, k):
+    try:
+        return float(str(d.get(k, "")).strip())
+    except Exception:
+        return None
+level = _num(bat, "level")
+temp_raw = _num(bat, "temperature")
+st_code = _num(bat, "status")
+_status_map = {1: "unknown", 2: "charging", 3: "discharging", 4: "not charging", 5: "full"}
+if level is not None:
+    t_s = ("%.1f °C" % (temp_raw / 10.0)) if temp_raw is not None and temp_raw > -100 else "?"
+    st_s = _status_map.get(int(st_code), "?") if st_code is not None else "?"
+    print("• Батарея: %d%% (%s), %s; зарядка: %s" % (int(level), st_s, t_s, "да" if st_code in (2, 5) else "нет"))
+else:
+    print("• Батарея: данные недоступны (su/dumpsys battery)")
+# Режим охлаждения (cn.nubia.fan: 0 быстрое, 1 сбалансированное)
+try:
+    _r = subprocess.run(["su", "-c", "settings get system fan_state_of_mode"], capture_output=True, text=True, timeout=5)
+    fm = (_r.stdout or "").strip()
+    if fm in ("0", "1"):
+        print("• Охлаждение: %s" % ("«Быстрое охлаждение»" if fm == "0" else "«Сбалансированное рассеяние тепла»"))
+except Exception:
+    pass
 # Курс валют (open.er-api.com, RUB)
 er = get("https://open.er-api.com/v6/latest/USD", timeout=6)
 try:

@@ -2,6 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.9] — 2026-12-21
+
+Battery and cooling mode in the morning digest; the bot learns how to read battery status with root.
+
+### Changed
+- `scripts/extra/morning_digest.sh`: adds `• Батарея: N% (charging|discharging|full|not charging), T °C; зарядка: да/нет` (via `su -c 'dumpsys battery'`) and `• Охлаждение: «Быстрое охлаждение»|«Сбалансированное рассеяние тепла»` (`su -c 'settings get system fan_state_of_mode'`).
+- `SOUL.md` / `configs/SOUL.example.md`: new "Device status" rule — direct `/sys/class/power_supply` is denied in Termux, use `terminal` with `su -c 'dumpsys battery'` for battery level/status/temperature; thermal zones `/sys/class/thermal/thermal_zone*/temp` are readable; fan mode via `settings get system fan_state_of_mode`; morning digest is the no-agent cron script `~/.hermes/scripts/morning_digest.sh`. Existing Telegram sessions need `/new`.
+- Docs RU/EN/HI: `docs/06` digest contents; `docs/11` troubleshooting entry "Бот не может узнать заряд батареи (Permission denied к /sys/class/power_supply)"; READMEs updated (v1.0.9).
+
+### Verified
+- Deployed on the tablet 2026-12-21 13:22 MSK: `morning_digest.sh` md5 `1a758ce511912985671d4257353b67bb`, backup `morning_digest.sh.bak-before-battery-20261221`; `SOUL.md` 3902 B md5 `12d83e71d30be93090cb9d49385b3c8d`, backup `SOUL.md.bak-before-battery-tip-20261221` (3210 B md5 `9ab92334…`). Existing Telegram sessions need `/new` to load the "Device status" rule.
+- Manual digest run 21.12 13:22: `• Батарея: 40% (charging), 25.0 °C; зарядка: да` and `• Охлаждение: «Сбалансированное рассеяние тепла»` printed (raw `dumpsys battery`: level 40, status 2, temperature 250, voltage 3844; `fan_state_of_mode=1`). Today's 09:00 digest (before the update) ran ok; next 09:00 (22.12) will include battery/cooling.
+- Today's cron: `morning-digest` ok 09:00:21, `daily-backup` ok 09:05:35 (archive `hermes-cfg-20261221-090519.tar.gz`, 341 014 B), `health-watchdog`/`vpn-keeper`/`resource-watchdog` ok.
+- PC: ADB forwards restored; manual `backup_pull.py` pulled `hermes-cfg-20261221-090519.tar.gz`: `verify: … members=280 bytes=1117839 OK`; PC healthcheck 6 OK / 0 FAIL (active GPT-OSS-20B, free RAM 4.21 GB); tunnel monitor resumed `state gw=200 npu=True active=gpt-oss-20b-mxfp4 tun=True mem=4.20GB`.
+- `check_docs.py` OK (42 md); `secret_scan.py` 0 hits; `bash -n morning_digest.sh` OK.
+
 ## [v1.0.8] — 2026-12-20
 
 Shadow Link updated on the tablet from 3.6.5 to **3.7.16**.

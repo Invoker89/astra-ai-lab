@@ -104,6 +104,9 @@
 **Reboot के बाद कुछ शुरू नहीं हुआ।**
 - `/data/local/tmp/hermes-boot-service.log`, `~/.hermes/logs/autostart.log` जाँचें; Termux permissions (battery/autostart), `/data/adb/service.d/99-hermes-autostart.sh`, `boot-runner.sh` मौजूद हैं या नहीं।
 
+**Bot कहता है कि battery level नहीं पढ़ सकता (`/sys/class/power_supply` पर Permission denied)।**
+- Termux से बिना root `/sys/class/power_supply` पढ़ना वाकई denied है, पर tablet में root है: सही command है `su -c 'dumpsys battery'` (fields `level`, `status` 2=charging/3=discharging/4=not charging/5=full, `temperature` दसवें °C में); cooling mode — `su -c 'settings get system fan_state_of_mode'` (0 fast, 1 balanced)। यह अब `SOUL.md` के "Device status" नियम (जिसके लिए `/new` चाहिए) और morning digest `morning_digest.sh` (21.12.2026 से) में है: line "Батарея: …% (charging), 31.2 °C; зарядка: да/нет" और "Охлаждение: …"।
+
 **Memory कम पड़ रही है (OOM)।**
 - `/status` में `MemAvailable` देखें; SDXL+Vision+भारी agent tasks एक साथ न चलाएँ; ज़रूरत हो तो हल्के model पर switch करें (Qwen3-30B — कम RAM, 7–8B — और हल्का)। 12 GB swap मदद करता है, पर धीमा है।
 

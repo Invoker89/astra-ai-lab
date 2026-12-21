@@ -104,6 +104,9 @@
 **Nothing came up after a reboot.**
 - Check `/data/local/tmp/hermes-boot-service.log`, `~/.hermes/logs/autostart.log`; Termux permissions (battery/autostart), the presence of `/data/adb/service.d/99-hermes-autostart.sh`, `boot-runner.sh`.
 
+**The bot says it cannot read the battery level (Permission denied on `/sys/class/power_supply`).**
+- From Termux without root, reading `/sys/class/power_supply` is indeed denied, but the tablet has root: the right command is `su -c 'dumpsys battery'` (fields `level`, `status` 2=charging/3=discharging/4=not charging/5=full, `temperature` in tenths of °C); cooling mode — `su -c 'settings get system fan_state_of_mode'` (0 fast, 1 balanced). This is now in the "Device status" rule in `SOUL.md` (needs `/new`) and in the morning digest `morning_digest.sh` (since 2026-12-21): line "Батарея: …% (charging), 31.2 °C; зарядка: да/нет" and "Охлаждение: …".
+
 **Out of memory (OOM).**
 - Look at `MemAvailable` in `/status`; do not run SDXL+Vision+heavy agentic tasks at the same time; if needed, switch to a lighter model (Qwen3-30B uses less RAM, 7–8B is even lighter). 12 GB of swap helps, but it is slow.
 

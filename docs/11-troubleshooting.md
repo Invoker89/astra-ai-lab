@@ -104,6 +104,9 @@
 **После перезагрузки ничего не поднялось.**
 - Проверьте `/data/local/tmp/hermes-boot-service.log`, `~/.hermes/logs/autostart.log`; разрешения Termux (батарея/автозапуск), наличие `/data/adb/service.d/99-hermes-autostart.sh`, `boot-runner.sh`.
 
+**Бот отвечает, что не может узнать заряд батареи (Permission denied к `/sys/class/power_supply`).**
+- Из Termux без root чтение `/sys/class/power_supply` действительно запрещено, но на планшете есть root: правильная команда — `su -c 'dumpsys battery'` (поля `level`, `status` 2=charging/3=discharging/4=not charging/5=full, `temperature` в десятых °C), режим охлаждения — `su -c 'settings get system fan_state_of_mode'` (0 быстрое, 1 сбалансированное). Это добавлено в правило «Device status» в `SOUL.md` (нужен `/new`) и в утреннюю сводку `morning_digest.sh` (с 21.12.2026): строка «Батарея: …% (charging), 31.2 °C; зарядка: да/нет» и «Охлаждение: …».
+
 **Не хватает памяти (OOM).**
 - Смотрите `MemAvailable` в `/status`; не запускайте SDXL+Vision+тяжёлые агентские задачи одновременно; при необходимости переключитесь на более лёгкую модель (Qwen3-30B — меньше RAM, 7–8B — ещё легче). Swap 12 ГБ помогает, но медленно.
 
