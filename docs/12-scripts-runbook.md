@@ -25,7 +25,7 @@ hermes --version                         # ожидаем 0.23.x
 Далее `hermes setup` / `~/.hermes/config.yaml` и `~/.hermes/.env` — см. [04](04-hermes-agent.md), [05](05-telegram-bot.md). **Gateway пока не запускаем** (сначала NPU/helper) или запускаем и потом перезапускаем через `restart_gateway.py`.
 
 ### Шаг 3. NPU-движок и модель (root)
-1. Развернуть `/data/local/tmp/llama-b12977/` и библиотеки (libcdsprpc, OpenCL) — [03](03-models-and-npu-helper.md).
+1. Развернуть `/data/local/tmp/llama-b13721/` и библиотеки (libcdsprpc, OpenCL) — [03](03-models-and-npu-helper.md).
 2. Положить конфиг активной модели:
    ```sh
    adb push configs/npu-active.example.conf /data/local/tmp/npu-active.conf

@@ -144,6 +144,17 @@ hermes tools disable --platform api_server some_toolset
 - **`delegate_task`/`execute_code`/`tts`/`image_gen`** доступны, если включены в профиле текущей модели (helper сам применяет профиль при переключении слота, см. [03](03-models-and-npu-helper.md#профили-инструментов-при-смене-модели)).
 - **Dynamic tool schema** для `image_generate` появляется, только если плагин `local-sd` включён и helper сообщает хотя бы об одной готовой SD-модели (`/sd/status` → `ready: true`). После установки моделей перезапустите gateway.
 
+### Скорость и поведение агента (26.12.2026)
+
+- `auxiliary.title_generation.enabled: false` и `model_upgrade_enabled: false` — нет фоновых LLM-вызовов заголовков сессий (раньше ловили таймауты 30 с и занимали единственный слот NPU).
+- `platform_toolsets.telegram`: 8 тулсетов — `terminal`, `file`, `skills`, `web`, `vision`, `image_gen`, `telegram_send`, `cronjob` (14 инструментов, схемы 18.9 КБ против 19 инструментов/33 КБ).
+- `tools.tool_search.enabled: "off"` — bridge-инструменты `tool_search`/`tool_describe`/`tool_call` убраны, все 14 инструментов видны модели сразу (включая `telegram_send_file`).
+- `streaming.enabled: true` — ответы в Telegram доставляются потоково (правки/черновики).
+- `kanban.dispatch_in_gateway: false`, `notify_in_gateway: false` — kanban-диспетчер в gateway не тикает каждую минуту (нет memory-pressure warning в логе).
+- `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` — env в `scripts/extra/autostart.sh`, `scripts/npu-helper.py`, `scripts/restart_gateway.py`: если модель попросит `timeout: 2000`, команда остаётся foreground, а не превращается в background-процесс с `process_manage poll`. В `SOUL.md` правило: `timeout` не указывать (по умолчанию 180 с) или ≤120.
+- В `SOUL.md` также правила: `/sdcard`/`/storage/emulated/0` — только через `su -c '...'`; не выдумывать имена файлов (при ошибке `telegram_send_file` возвращает `similar_files`); не отвечать на системные `[IMPORTANT: …]`/`[INTERNAL NOTIFICATION …]`; выполнять, а не пересказывать план.
+- Замер после `/new` 26.12.2026 15:36: промпт 9103 токена, холодный ответ 15.7 с, затем `terminal ls -1` 0.2 с (без background) и второй ответ 8.7 с (кэш 98%, 99 токенов). `hermes prompt-size --platform telegram`: system 18.3 КБ + схемы 18.9 КБ (14 tools). После правки `SOUL.md`/плагинов существующая сессия кэширует старый промпт — отправьте `/new`.
+
 ## 5. Локальный чат через API
 
 [`scripts/extra/chat_api.py`](../scripts/extra/chat_api.py) отправляет запрос в Hermes API (8642) с ключом из `~/.hermes/api_server_key.txt`:

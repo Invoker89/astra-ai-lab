@@ -165,3 +165,14 @@ hermes dashboard --no-open --host 127.0.0.1 --port 9119
 ```
 
 PC से: `adb forward tcp:19119 tcp:9119` और `http://127.0.0.1:19119` खोलें। एक्सेस basic-auth से सुरक्षित है, लॉगिन/पासवर्ड Hermes जनरेट करता है और `config.yaml` (`dashboard.basic_auth`) में रखता है — **इन्हें पब्लिश न करें**।
+
+## 7. एजेंट की रफ़्तार और बर्ताव (26.12.2026)
+
+- `auxiliary.title_generation.enabled: false` + `model_upgrade_enabled: false`: सेशन-टाइटल के लिए पीछे से LLM कॉल बंद (पहले 30 सेकंड टाइमआउट होते थे और अकेला NPU स्लॉट घेरते थे)।
+- `platform_toolsets.telegram`: 8 टूलसेट — `terminal`, `file`, `skills`, `web`, `vision`, `image_gen`, `telegram_send`, `cronjob` (14 टूल, स्कीमा 18.9 KB बनाम 19 टूल / 33 KB)।
+- `tools.tool_search.enabled: "off"`: bridge टूल `tool_search`/`tool_describe`/`tool_call` हट गए; सभी 14 टूल (जिनमें `telegram_send_file`) मॉडल को सीधे दिखते हैं।
+- `streaming.enabled: true`: Telegram में जवाब स्ट्रीम होकर आते हैं (draft/edit)।
+- `kanban.dispatch_in_gateway: false`, `notify_in_gateway: false`: हर मिनट kanban डिस्पैचर नहीं चलता, लॉग में memory-pressure warning नहीं।
+- `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` (env: `scripts/extra/autostart.sh`, `scripts/npu-helper.py`, `scripts/restart_gateway.py`): मॉडल का `timeout: 2000` अब कमांड को background प्रोसेस (`process_manage poll`) नहीं बनाता; `SOUL.md` में भी नियम है — `timeout` न दें (default 180 सेकंड) या ≤120।
+- `SOUL.md` में और नियम: `/sdcard`/`/storage/emulated/0` सिर्फ़ `su -c '...'` से; फ़ाइल के सटीक नाम ही (फ़ाइल न मिलने पर `telegram_send_file` `similar_files` लौटाता है); `[IMPORTANT: ...]`/`[INTERNAL NOTIFICATION ...]` का जवाब न दें; योजना सुनाने के बजाय काम करें।
+- `/new` के बाद माप (26.12.2026 15:36): प्रॉम्प्ट 9103 टोकन, ठंडा जवाब 15.7 सेकंड, `terminal ls -1` 0.2 सेकंड (background नहीं), दूसरा जवाब 8.7 सेकंड (98% कैश, 99 टोकन)। `SOUL.md`/प्लगइन बदलने के बाद पुराना सेशन पुराना प्रॉम्प्ट कैश रखता है — `/new` भेजें।

@@ -2,22 +2,24 @@
 
 ## 1. Hexagon NPU के लिए llama.cpp
 
-पहले से बना **Snapdragon-बिल्ड llama.cpp b12977** इस्तेमाल होता है, जिसमें Hexagon HTP का सपोर्ट है (आर्काइव ~72 MB, अनपैक करने पर ~268 MB)।
+पहले से बना **Snapdragon-बिल्ड llama.cpp b13721** इस्तेमाल होता है, जिसमें Hexagon HTP का सपोर्ट है (आर्काइव ~77 MB, अनपैक करने पर ~270 MB)।
+
+मौजूदा मुख्य बिल्ड (26.12.2026 से) — आधिकारिक prebuilt **b13721** (`1.2.0-dev`, commit 9835ebd03, Snapdragon Android arm64, `https://github.com/ggml-org/llama.cpp/releases/download/b13721/llama-b13721-bin-android-arm64-snapdragon.tar.gz`): आर्काइव में `llama-b13721/bin` और HTP v73–v85 वाला `lib` है। पुराना `llama-b12977` fallback और VLM (`start-vlm-npu.sh`) के लिए रखा है।
 
 ```sh
-# 1) распаковать в /data/local/tmp/llama-b12977 (bin/llama-server, bin/llama-cli, lib/, ...)
+# 1) распаковать в /data/local/tmp/llama-b13721 (bin/llama-server, bin/llama-cli, lib/, ...)
 #    (удобнее с ПК: adb push + root cp/chmod, т.к. Termux не пишет в /data/local/tmp)
-adb push llama-b12977.tar.gz /data/local/tmp/
-adb shell su -c 'cd /data/local/tmp && tar xzf llama-b12977.tar.gz && chmod -R a+rX /data/local/tmp/llama-b12977'
+adb push llama-b13721.tar.gz /data/local/tmp/
+adb shell su -c 'cd /data/local/tmp && tar xzf llama-b13721.tar.gz && chmod -R a+rX /data/local/tmp/llama-b13721'
 
 # 2) дополнить lib/ библиотеками Qualcomm (взять из Termux-пакетов/системы):
-#    libcdsprpc.so, libOpenCL.so, libOpenCL_adreno.so  -> /data/local/tmp/llama-b12977/lib/
+#    libcdsprpc.so, libOpenCL.so, libOpenCL_adreno.so  -> /data/local/tmp/llama-b13721/lib/
 ```
 
 डिवाइस की जाँच:
 
 ```sh
-adb shell 'cd /data/local/tmp/llama-b12977 && LD_LIBRARY_PATH=$PWD/lib ./bin/llama-cli --list-devices'
+adb shell 'cd /data/local/tmp/llama-b13721 && LD_LIBRARY_PATH=$PWD/lib ./bin/llama-cli --list-devices'
 # ожидаем: HTP0: Hexagon (и опционально GPUOpenCL: Adreno 830)
 ```
 
@@ -31,7 +33,7 @@ CTX=65536
 ALIAS='gpt-oss-20b-mxfp4'
 NAME='GPT-OSS-20B MXFP4 (умный универсал)'
 SOURCE='gpt-oss-20b-MXFP4.gguf'
-EXTRA_ARGS=''
+EXTRA_ARGS='--spec-type ngram-mod --spec-ngram-mod-n-match 16 --spec-ngram-mod-n-min 24 --spec-ngram-mod-n-max 64'
 ```
 
 और (root/shell से) चलाता है:
@@ -41,12 +43,26 @@ su -c 'sh /data/local/tmp/hex-server-generic.sh'
 # внутри:
 # ./bin/llama-server -m "$MODEL" -dev HTP0:0,HTP0:1,HTP0:2,HTP0:3 -ngl 99 \
 #   -c "$CTX" -t 6 --jinja --host 127.0.0.1 --port 8080 -np 1 \
-#   --load-mode none -ctk q8_0 -ctv q8_0 -fa on $EXTRA_ARGS
+#   --load-mode none -ctk f16 -ctv q8_0 -fa on $EXTRA_ARGS
 ```
 
 जाँच: `curl -s http://127.0.0.1:8080/health`।
 
 > **ज़रूरी:** Hermes के लिए न्यूनतम कॉन्टेक्स्ट — **64K** (`CTX=65536`)। इससे छोटा कॉन्टेक्स्ट एजेंट/टूल्स को तोड़ देता है। Hermes-4-14B के लिए कॉन्फ़िग में `EXTRA_ARGS='--rope-scaling yarn --rope-scale 1.6 --yarn-orig-ctx 40960'` रखा गया है (देखें `npu-active-hermes.conf`)।
+
+### इंजन की रफ़्तार (26.12.2026)
+
+| बदलाव | नतीजा (GPT-OSS-20B, ~500 टोकन प्रॉम्प्ट, temp=0) |
+|---|---|
+| b12977 की जगह आधिकारिक prebuilt **b13721** | continue: prefill **552→744 tok/s**, decode **16.5→17.6**; code 17.0→18.1; copy ×2 |
+| KV `-ctk f16 -ctv q8_0` (K f16 / V q8_0) | prefill **+25%** (550→690 tok/s), decode वही। `f16/f16` भी तेज़ है पर **copy तोड़ देता है** (Hexagon FA बग); `q4_0/q4_0` शुरू में ही क्रैश |
+| `--spec-type ngram-mod --spec-ngram-mod-n-match 16 --spec-ngram-mod-n-min 24 --spec-ngram-mod-n-max 64` | copy400: **131→166 tok/s** (3.8→3.1 सेकंड); सामान्य जनरेशन वही; default 24/48/64 और long 24/48/128 से बेहतर |
+| `GGML_HEXAGON_POWER_MODE=burst` (साफ़ तौर पर; `performance` इस बिल्ड में नहीं है और burst पर गिर जाता है) | सबसे अच्छा; `high_performance`/`sustained_high_performance` −7%, `balanced` −17% |
+| लंबा प्रॉम्प्ट 845 / 2457 / 4849 / 9659 टोकन | 764 / 912 / 878 / 801 tok/s (4.8k टोकन ≈ 5.5 सेकंड) |
+| Adreno 830 OpenCL / CPU-only (llama-bench) | OpenCL pp512/tg64 111.5 / 3.3 tok/s; CPU-only pp256/tg32 30.8 / 10.4 tok/s; NPU तेज़ |
+| **जाँचा और छोड़ा गया:** EAGLE-3 ड्राफ्ट (2–4× धीमा), `--n-cpu-moe` (prefill बहुत धीमा), `-ub 256`, `-b`, `-tb`, `-np 2` (अकेला), `--cache-reuse`, `MM_SELECT=2`, `OPPOLL=1`, `NHVX`, `-t 4/8`, CPU-affinity, `prio` | — |
+
+अपडेट: आधिकारिक Snapdragon Android prebuilt `ggml-org/llama.cpp` releases (`https://github.com/ggml-org/llama.cpp/releases`) में मिलते हैं; नया `llama-b####-bin-android-arm64-snapdragon.tar.gz` `/data/local/tmp/llama-b####` में खोलें, लॉन्चर में `D=` बदलें और सर्वर रीस्टार्ट करें। पुराना फ़ोल्डर fallback के लिए रखें।
 
 ## 2. मॉडल और स्लॉट
 

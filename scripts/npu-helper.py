@@ -35,6 +35,8 @@ ENV.update({
     "PREFIX": PREFIX,
     "TMPDIR": PREFIX + "/tmp",
     "PATH": PREFIX + "/bin:" + PREFIX + "/bin/applets:" + os.environ.get("PATH", ""),
+    # Терминал Hermes: кап foreground-таймаута (по умолчанию 600 с); см. restart_gateway.py.
+    "TERMINAL_MAX_FOREGROUND_TIMEOUT": "2400",
 })
 
 DEFAULT_ACTIVE = {

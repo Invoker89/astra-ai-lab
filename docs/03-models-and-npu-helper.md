@@ -2,22 +2,24 @@
 
 ## 1. llama.cpp для Hexagon NPU
 
-Используется предварительно собранный **Snapdragon-билд llama.cpp b12977** с поддержкой Hexagon HTP (архив ~72 МБ, распакованный ~268 МБ).
+Используется предварительно собранный **Snapdragon-билд llama.cpp b13721** с поддержкой Hexagon HTP (архив ~77 МБ, распакованный ~270 МБ).
+
+Актуальный основной билд (с 26.12.2026) — официальный prebuilt **b13721** (`1.2.0-dev`, commit 9835ebd03, Snapdragon Android arm64, `https://github.com/ggml-org/llama.cpp/releases/download/b13721/llama-b13721-bin-android-arm64-snapdragon.tar.gz`): в архиве `llama-b13721/bin` и `lib` с HTP v73–v85. Старый `llama-b12977` оставлен как запасной и для VLM (`start-vlm-npu.sh`).
 
 ```sh
-# 1) распаковать в /data/local/tmp/llama-b12977 (bin/llama-server, bin/llama-cli, lib/, ...)
+# 1) распаковать в /data/local/tmp/llama-b13721 (bin/llama-server, bin/llama-cli, lib/, ...)
 #    (удобнее с ПК: adb push + root cp/chmod, т.к. Termux не пишет в /data/local/tmp)
-adb push llama-b12977.tar.gz /data/local/tmp/
-adb shell su -c 'cd /data/local/tmp && tar xzf llama-b12977.tar.gz && chmod -R a+rX /data/local/tmp/llama-b12977'
+adb push llama-b13721.tar.gz /data/local/tmp/
+adb shell su -c 'cd /data/local/tmp && tar xzf llama-b13721.tar.gz && chmod -R a+rX /data/local/tmp/llama-b13721'
 
 # 2) дополнить lib/ библиотеками Qualcomm (взять из Termux-пакетов/системы):
-#    libcdsprpc.so, libOpenCL.so, libOpenCL_adreno.so  -> /data/local/tmp/llama-b12977/lib/
+#    libcdsprpc.so, libOpenCL.so, libOpenCL_adreno.so  -> /data/local/tmp/llama-b13721/lib/
 ```
 
 Проверка устройств:
 
 ```sh
-adb shell 'cd /data/local/tmp/llama-b12977 && LD_LIBRARY_PATH=$PWD/lib ./bin/llama-cli --list-devices'
+adb shell 'cd /data/local/tmp/llama-b13721 && LD_LIBRARY_PATH=$PWD/lib ./bin/llama-cli --list-devices'
 # ожидаем: HTP0: Hexagon (и опционально GPUOpenCL: Adreno 830)
 ```
 
@@ -31,7 +33,7 @@ CTX=65536
 ALIAS='gpt-oss-20b-mxfp4'
 NAME='GPT-OSS-20B MXFP4 (умный универсал)'
 SOURCE='gpt-oss-20b-MXFP4.gguf'
-EXTRA_ARGS=''
+EXTRA_ARGS='--spec-type ngram-mod --spec-ngram-mod-n-match 16 --spec-ngram-mod-n-min 24 --spec-ngram-mod-n-max 64'
 ```
 
 и запускает (от root/shell):
@@ -41,12 +43,26 @@ su -c 'sh /data/local/tmp/hex-server-generic.sh'
 # внутри:
 # ./bin/llama-server -m "$MODEL" -dev HTP0:0,HTP0:1,HTP0:2,HTP0:3 -ngl 99 \
 #   -c "$CTX" -t 6 --jinja --host 127.0.0.1 --port 8080 -np 1 \
-#   --load-mode none -ctk q8_0 -ctv q8_0 -fa on $EXTRA_ARGS
+#   --load-mode none -ctk f16 -ctv q8_0 -fa on $EXTRA_ARGS
 ```
 
 Проверка: `curl -s http://127.0.0.1:8080/health`.
 
 > **Важно:** минимальный контекст для Hermes — **64K** (`CTX=65536`). Меньший контекст ломает агента/инструменты. Для Hermes-4-14B в конфиге предусмотрены `EXTRA_ARGS='--rope-scaling yarn --rope-scale 1.6 --yarn-orig-ctx 40960'` (см. `npu-active-hermes.conf`).
+
+### Ускорение движка (26.12.2026)
+
+| Что | Результат (GPT-OSS-20B, промпт ~500 ток., temp=0) |
+|---|---|
+| Официальный prebuilt **b13721** вместо b12977 | continue: prefill **552→744 tok/s**, decode **16.5→17.6**; code 17.0→18.1; copy ×2 |
+| KV `-ctk f16 -ctv q8_0` (K f16 / V q8_0) | prefill **+25%** (550→690 tok/s), decode без изменений. `f16/f16` даёт тот же prefill, но **ломает копирование** (баг FA-ядра Hexagon); `q4_0/q4_0` падает на старте |
+| `--spec-type ngram-mod --spec-ngram-mod-n-match 16 --spec-ngram-mod-n-min 24 --spec-ngram-mod-n-max 64` | copy400: **131→166 tok/s** (3.8→3.1 с); обычная генерация без изменений; лучше дефолтных 24/48/64 и длинных 24/48/128 |
+| `GGML_HEXAGON_POWER_MODE=burst` (явно; `performance` в билде неизвестен и падал в burst) | лучший; `high_performance`/`sustained_high_performance` −7%, `balanced` −17% |
+| Длинный промпт 845 / 2457 / 4849 / 9659 ток. | 764 / 912 / 878 / 801 tok/s (4.8k токенов ≈ 5.5 с) |
+| Adreno 830 OpenCL / CPU-only (llama-bench) | OpenCL pp512/tg64 111.5 / 3.3 tok/s; CPU-only pp256/tg32 30.8 / 10.4 tok/s; NPU быстрее |
+| **Проверено и отклонено:** EAGLE-3-драфт (2–4× медленнее), `--n-cpu-moe` (prefill в разы хуже), `-ub 256`, `-b`, `-tb`, `-np 2` (одиночный), `--cache-reuse`, `MM_SELECT=2`, `OPPOLL=1`, `NHVX`, `-t 4/8`, CPU-affinity, `prio` | — |
+
+Обновление: официальные prebuilt Snapdragon Android лежат в релизах `ggml-org/llama.cpp` (`https://github.com/ggml-org/llama.cpp/releases`); новый `llama-b####-bin-android-arm64-snapdragon.tar.gz` распаковывается в `/data/local/tmp/llama-b####`, после подмены `D=` в лаунчере — перезапуск сервера. Старый каталог оставляйте как fallback.
 
 ## 2. Модели и слоты
 

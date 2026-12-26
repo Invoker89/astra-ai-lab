@@ -8,7 +8,7 @@ Android टैबलेट पर एक पूरी तरह लोकल AI-
 
 | लेयर | कंपोनेंट | कहाँ | पोर्ट |
 |---|---|---|---|
-| LLM-इंजन | `llama.cpp` b12977 (Snapdragon build, Hexagon HTP) | `/data/local/tmp/llama-b12977` | 8080 |
+| LLM-इंजन | `llama.cpp` b13721 (Snapdragon build, Hexagon HTP) | `/data/local/tmp/llama-b13721` | 8080 |
 | मॉडल प्रबंधन | `npu-helper.py` (Termux, Python) | `~/.hermes/scripts/` | 9120 |
 | एजेंट | Hermes Agent v0.23.6 canary (Termux, venv Python 3.14) | `$PREFIX/lib/hermes-agent` | 8642 (API), 9119 (dashboard) |
 | बॉट | Hermes Telegram platform (`python-telegram-bot`) | Hermes के अंदर | — |
@@ -34,7 +34,7 @@ Android टैबलेट पर एक पूरी तरह लोकल AI-
 ## बाहर से क्या डाउनलोड होता है (रिपॉज़िटरी में नहीं है)
 
 - Hermes Agent — NousResearch की APT-रिपॉज़िटरी (`hermes-install.sh`)।
-- `llama.cpp` b12977 Snapdragon बिल्ड (GitHub release, ~72 MB आर्काइव)।
+- `llama.cpp` b13721 Snapdragon बिल्ड (GitHub release, ~77 MB आर्काइव)।
 - GGUF मॉडल (HuggingFace): GPT-OSS-20B MXFP4, Qwen3-30B-A3B-Instruct-2507 Q2_K, Qwen3-Coder-30B-A3B abliterated Q2_K, WhiteRabbitNeo/Cyber 9B Q4, Qwen3-14B abliterated Q4, Hermes-4-14B Q4, DeepSeek-Coder-V2-Lite Q2_K, Qwen2.5-0.5B smoke — देखें [03](03-models-and-npu-helper.md)।
 - Qwen3-VL-2B-Instruct Q4_K_M + mmproj Q8_0 (Vision) — देखें [07](07-vision.md)।
 - `stable-diffusion.cpp` (`sd-cli-vkhex` बिल्ड), turnip लाइब्रेरी (Mesa), SD-Turbo (`sd_turbo.safetensors`, 5.21 GB), SDXL-Turbo (`sd_xl_turbo_1.0_fp16.safetensors`, 6.94 GB), Real-ESRGAN x4plus (67 MB) — देखें [08](08-image-generation.md)।

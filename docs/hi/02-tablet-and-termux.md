@@ -77,7 +77,7 @@ Android अनुमतियाँ:
 │   └── cron/                   # jobs.json, executions.db, output/
 └── sd.cpp/build/bin/           # (историческое место; актуальный бинарник ~/.hermes/sd/sd-cli-vkhex)
 /data/local/tmp/
-├── llama-b12977/               # сборка llama.cpp b12977 (bin/llama-server, lib/*)
+├── llama-b13721/               # main llama.cpp b13721 (1.2.0-dev, Snapdragon Android); llama-b12977/ kept for VLM/fallback
 ├── npu-active.conf             # активная модель (MODEL, CTX, ALIAS, NAME, EXTRA_ARGS)
 ├── npu-active-hermes.conf      # резервный конфиг
 ├── hex-server-generic.sh       # лаунчер llama-server на NPU (читает npu-active.conf)

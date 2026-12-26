@@ -16,7 +16,7 @@
 - Это особенность GPT-OSS-20B на агенте: большая часть времени — скрытые reasoning-токены и генерация (prefill на NPU 150–400 ток/с, генерация 6–11 ток/с). Проверьте в `gateway.log` строки `response ready: ... time=... api_calls=...` и тайминги `prompt eval time`/`eval time` в `/data/local/tmp/hexserver.log`.
 - **Ускорение (замерено 20.12.2026):**
   - `agent.reasoning_effort: low` в `~/.hermes/config.yaml` (`hermes config set agent.reasoning_effort low`, затем перезапуск gateway): на «Ответь одним словом: ок» модель генерирует 17–38 токенов вместо 336; tool-call тест ускорился с 75.7 до 41.0 с (balanced), качество вызова инструмента сохранено. Откат к medium: `hermes config unset agent.reasoning_effort` + перезапуск gateway. Если качество сложных tool-call задач просядет — поднимите до `medium` или используйте `low` только для простых чатов.
-  - `GGML_HEXAGON_POWER_MODE=performance` в `/data/local/tmp/hex-server-generic.sh` (вместо `balanced`) + перезапуск NPU-сервера: decode 10.9 ток/с против 6–8, prefill 409 против 357 ток/с, тёплый ответ API 2 с (первый запрос после рестарта — ~20–25 с на холодный prefill 8853 токенов), tool-call тест 5.7 с на тёплом кэше. Батарея после теста 31.3 °C, thermal zone ~42.8 °C — следите за нагревом; для экономии верните `balanced`/`power_saver`.
+  - `GGML_HEXAGON_POWER_MODE=burst` в `/data/local/tmp/hex-server-generic.sh` (вместо `balanced`) + перезапуск NPU-сервера: decode 10.9 ток/с против 6–8, prefill 409 против 357 ток/с, тёплый ответ API 2 с (первый запрос после рестарта — ~20–25 с на холодный prefill 8853 токенов), tool-call тест 5.7 с на тёплом кэше. Батарея после теста 31.3 °C, thermal zone ~42.8 °C — следите за нагревом; для экономии верните `balanced`/`power_saver`.
   - Первый запрос после перезапуска gateway/llama-server всегда дольше (холодный KV-кэш); последующие в том же/похожем контексте быстрее.
 - Запасной вариант — слот «Быстрый универсал» (Qwen3-30B-A3B Q2_K), но по тестам «ум» ниже и RAM меньше; GPT-OSS оставлен основным.
 - Не запускайте одновременно тяжёлые задачи (SDXL, несколько агентских cron) — NPU один.
@@ -44,6 +44,11 @@
 - В `SOUL.md` (пример — [`configs/SOUL.example.md`](../configs/SOUL.example.md)) прописано: на просьбу «пришли файлы» сначала найти точные пути (`ls`), затем вызвать `telegram_send_file` (если инструмента нет в списке — найти через `tool_search`/`tool_describe`) с массивом `paths` и сообщать об успехе только при `ok: true`. После правки SOUL/плагина существующая сессия кэширует старый промпт — отправьте боту **`/new`** и повторите просьбу.
 - Проверка: `hermes plugins list | grep telegram-send` → enabled; `hermes tools list --platform telegram | grep telegram_send` → enabled. Вручную: `hermes send -t telegram "MEDIA:/data/data/com.termux/files/home/.hermes/tmp/test.txt"` (ожидается `Sent to telegram home channel`, файл приходит документом).
 - Если инструмент вернул `ok: false` — в ответе будет реальная причина (файл не найден, пустой, >50 МБ — лимит Telegram Bot API на документ, ошибка сети/VPN). Секреты (`.env`, ключи, keystore) через инструмент и MEDIA отправлять нельзя. API-сервер (8642) не встраивает не-картиночные `MEDIA:` — для файлов используйте Telegram/инструмент.
+
+**Бот пишет «файл не найден» / присылает не тот файл (например, `install.log`).**
+- С 26.12.2026 `telegram_send_file` при отсутствии файла возвращает `similar_files` (до 6 похожих имён в той же папке) и `hint`; в `SOUL.md` правило — отправить ближайшие реальные совпадения и указать точные имена. Пример: в `~/` нет `install.log`, но есть `hermes-install.log`, `chromium-install.log`, `hermes-install2.log`.
+- Файлы из `/storage/emulated/0` (shared storage) сначала копируются в Termux home (`su -c 'cat /storage/emulated/0/...' > ~/file`), затем отправляются. `telegram_send_file` по-прежнему отклоняет секреты (`.env`, ключи, keystore).
+- Проверено: запрос `…/install.log` вернул 5 `similar_files`; 3 реальных лога доставлены с `ok: true`.
 
 **`ModuleNotFoundError: telegram` / `apscheduler` / `aiolimiter` при старте.**
 - В venv Hermes не установлены зависимости Telegram. См. [05](05-telegram-bot.md#шаг-4-зависимости-telegram-в-venv-hermes).
@@ -90,6 +95,12 @@
 
 **Инструмент `image_generate` не виден в схеме агента.**
 - Плагин `local-sd` не включён в `plugins.enabled` или нет ни одной готовой SD-модели (`/sd/status` → `ready: false`). После установки моделей перезапустите gateway. Проверка: `hermes plugins list | grep local-sd`, `hermes tools list --platform api_server`.
+
+**Бот «не понимает», шлёт `process_manage poll` и отвечает «Understood.» на системные уведомления.**
+- Причина: модель передавала `terminal.timeout=2000`, Hermes (кап 600 с) превращал команду в background-процесс с `notify_on_complete`, затем модель поллила и отвечала на `[IMPORTANT: Background process …]` / `[INTERNAL NOTIFICATION …]`. Исправлено (26.12.2026): `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` в `autostart.sh`/`npu-helper.py`/`restart_gateway.py` + правила в `SOUL.md` (не указывать timeout; не отвечать на системные уведомления; `ls -1` вместо `ls -alh`). Проверено после `/new`: `terminal ls -1` без timeout, ответ за 25.9 с (2 API-вызова), без background и лишних сообщений. После правки SOUL — `/new`.
+
+**`/sdcard` / `/storage/emulated/0`: Permission denied из терминала бота.**
+- Termux-пользователь без storage-permission (нет `~/storage`). Работает через root: `su -c 'ls -la /storage/emulated/0/'` (слэш в конце для содержимого каталога; `ls /sdcard` без слэша показывает только симлинк). Отправка файла: `su -c 'cat /storage/emulated/0/Download/file.pdf' > ~/file.pdf`, затем `telegram_send_file` с путём в Termux home.
 
 ## Cron
 

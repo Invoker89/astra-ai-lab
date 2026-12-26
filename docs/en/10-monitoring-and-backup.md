@@ -112,7 +112,7 @@ From a PC you can run `adb exec-out su -c 'tar ...' > backup.tar.gz` or copy via
 
 1. Termux (F-Droid/GitHub) + packages + battery permissions; optionally root (Magisk) for the NPU/autostart.
 2. Install Hermes Agent ([04](04-hermes-agent.md)); check `hermes --version`.
-3. Deploy `llama.cpp` b12977, `npu-active.conf`, and the launch scripts; download the GGUF models.
+3. Deploy `llama.cpp` b13721, `npu-active.conf`, and the launch scripts; download the GGUF models.
 4. Restore `~/.hermes` (scripts, config, .env, skills, plugins, cron); set permissions `chmod 600 ~/.hermes/.env`.
 5. Install helper dependencies: Python packages in the Hermes venv (telegram and others — see [05](05-telegram-bot.md)), `vision-proxy.py`, and if needed the Vision ([07](07-vision.md)) and SD ([08](08-image-generation.md)) models.
 6. Enable the `image_gen/local-sd` plugin if you use images; restart the gateway.

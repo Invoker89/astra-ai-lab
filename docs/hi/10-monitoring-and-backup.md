@@ -112,7 +112,7 @@ PC से `adb exec-out su -c 'tar ...' > backup.tar.gz` से ले सकत
 
 1. Termux (F-Droid/GitHub) + packages + battery permissions; चाहें तो NPU/autostart के लिए root (Magisk)।
 2. Hermes Agent install करें ([04](04-hermes-agent.md)); `hermes --version` जाँचें।
-3. `llama.cpp` b12977, `npu-active.conf`, start scripts deploy करें; GGUF models download करें।
+3. `llama.cpp` b13721, `npu-active.conf`, start scripts deploy करें; GGUF models download करें।
 4. `~/.hermes` restore करें (scripts, config, .env, skills, plugins, cron); permissions set करें `chmod 600 ~/.hermes/.env`.
 5. Helper dependencies install करें: Hermes venv के Python packages (telegram आदि — देखें [05](05-telegram-bot.md)), `vision-proxy.py`, ज़रूरत हो तो Vision ([07](07-vision.md)) और SD ([08](08-image-generation.md)) models।
 6. Images इस्तेमाल करते हैं तो `image_gen/local-sd` plugin enable करें; gateway restart करें।

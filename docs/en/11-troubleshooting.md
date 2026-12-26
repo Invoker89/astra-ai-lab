@@ -16,7 +16,7 @@
 - This is a GPT-OSS-20B agent characteristic: most of the time is hidden reasoning tokens and generation (NPU prefill 150–400 tok/s, decode 6–11 tok/s). Check `gateway.log` for `response ready: ... time=... api_calls=...` and `prompt eval time`/`eval time` in `/data/local/tmp/hexserver.log`.
 - **Speedups (measured 2026-12-20):**
   - `agent.reasoning_effort: low` in `~/.hermes/config.yaml` (`hermes config set agent.reasoning_effort low`, then restart the gateway): for "Ответь одним словом: ок" the model generates 17–38 tokens instead of 336; the tool-call test dropped from 75.7 to 41.0 s (balanced), and tool-calling correctness was preserved. Revert to medium: `hermes config unset agent.reasoning_effort` + restart gateway. If complex tool-call quality degrades, raise to `medium` or use `low` only for simple chat.
-  - `GGML_HEXAGON_POWER_MODE=performance` in `/data/local/tmp/hex-server-generic.sh` (instead of `balanced`) + restart the NPU server: decode 10.9 tok/s vs 6–8, prefill 409 vs 357 tok/s, warm API reply 2 s (the first request after restart takes ~20–25 s for a cold prefill of 8853 tokens), warm tool-call test 5.7 s. Battery after the test 31.3 °C, thermal zone ~42.8 °C — watch the heat; revert to `balanced`/`power_saver` to save battery.
+  - `GGML_HEXAGON_POWER_MODE=burst` in `/data/local/tmp/hex-server-generic.sh` (instead of `balanced`) + restart the NPU server: decode 10.9 tok/s vs 6–8, prefill 409 vs 357 tok/s, warm API reply 2 s (the first request after restart takes ~20–25 s for a cold prefill of 8853 tokens), warm tool-call test 5.7 s. Battery after the test 31.3 °C, thermal zone ~42.8 °C — watch the heat; revert to `balanced`/`power_saver` to save battery.
   - The first request after a gateway/llama-server restart is always slower (cold KV cache); subsequent ones in the same/similar context are faster.
 - Fallback option: the "Fast Universal" slot (Qwen3-30B-A3B Q2_K), but tests show lower "intelligence" and less RAM headroom; GPT-OSS remains the primary model.
 - Do not run heavy tasks simultaneously (SDXL, multiple agentic cron jobs) — there is only one NPU.
@@ -112,3 +112,16 @@
 
 **Need to roll back a model/slot.**
 - `python ~/.hermes/skills/model-control/model_control.py switch "Умный универсал"` (or another slot). As a last resort, manually edit `SOURCE` in `~/.hermes/npu-active.conf` and restart the helper/NPU server.
+
+## Bot behavior fixes (2026-12-26)
+
+**The bot "does not understand", calls `process_manage poll`, and replies "Understood." to system notifications.**
+- Cause: the model passed `terminal.timeout=2000`; Hermes (600 s cap) promoted the command to a background process with `notify_on_complete`, then the model polled it and replied to `[IMPORTANT: Background process ...]` / `[INTERNAL NOTIFICATION ...]` messages. Fixed: `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` in `autostart.sh`/`npu-helper.py`/`restart_gateway.py` plus `SOUL.md` rules (omit timeout; do not answer system notifications; use `ls -1` instead of `ls -alh`). Verified after `/new`: `terminal ls -1` without timeout, reply in 25.9 s (2 API calls), no background and no extra messages. Send `/new` after SOUL edits.
+- Note: `GGML_HEXAGON_POWER_MODE=performance` is obsolete in b13721 (unknown -> burst); the launcher now sets `burst` explicitly, KV `-ctk f16 -ctv q8_0`, `ngram-mod` 16/24/64, official prebuilt b13721 — see [03](03-models-and-npu-helper.md#engine-acceleration-2026-12-26).
+
+**Bot says "file not found" / sends the wrong file (e.g. `install.log`).**
+- `telegram_send_file` now returns `similar_files` (up to 6 similar names in the same folder) and `hint` when a path is missing; `SOUL.md` tells the model to send the closest real matches and state exact names. Example: there is no `install.log` in `~/`, but `hermes-install.log`, `chromium-install.log`, `hermes-install2.log` exist.
+- Files from `/storage/emulated/0` must first be copied into Termux home (`su -c 'cat /storage/emulated/0/...' > ~/file`), then sent with `telegram_send_file`. Secrets are still refused.
+
+**`/sdcard` / `/storage/emulated/0`: Permission denied from the bot terminal.**
+- The Termux user has no storage permission (no `~/storage`). Use root: `su -c 'ls -la /storage/emulated/0/'` (trailing slash lists directory contents; plain `ls /sdcard` shows only the symlink).

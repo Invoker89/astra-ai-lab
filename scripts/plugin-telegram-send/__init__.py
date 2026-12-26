@@ -40,10 +40,41 @@ def _is_secret(path: str) -> bool:
     )
 
 
+def _similar_files(path: str, limit: int = 6):
+    """Best-effort list of real files in the same dir whose names resemble the missing one."""
+    folder = os.path.dirname(path) or "."
+    base = os.path.basename(path).lower()
+    tokens = [t for t in "".join(ch if ch.isalnum() else " " for ch in base).split() if len(t) >= 3]
+    compact = "".join(tokens)
+    out = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return out
+    for fn in names:
+        full = os.path.join(folder, fn)
+        if not os.path.isfile(full):
+            continue
+        low = fn.lower()
+        fn_compact = "".join(ch for ch in low if ch.isalnum())
+        if (compact and compact in fn_compact) or any(t in fn_compact for t in tokens):
+            out.append(full)
+            if len(out) >= limit:
+                break
+    return out
+
+
 def _send_one(path: str, caption: str = "") -> dict:
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
-        return {"ok": False, "path": path, "error": "file not found"}
+        res = {"ok": False, "path": path, "error": "file not found"}
+        similar = _similar_files(path)
+        if similar:
+            res["similar_files"] = similar
+            res["hint"] = "exact path missing; retry telegram_send_file with the closest real path(s) from similar_files"
+        else:
+            res["hint"] = "no similar files; run: ls -1 <dir> | grep -i <part> to find the real name"
+        return res
     if _is_secret(path):
         return {"ok": False, "path": path, "error": "refused: secret/key files cannot be sent to chat"}
     try:
@@ -111,8 +142,9 @@ SCHEMA = {
         "Send local file(s) to the user's Telegram chat as real attachments (documents). "
         "MUST be used whenever the user asks to send/receive/attach files or you created "
         "files for the user. Returns the actual delivery status: report success ONLY if "
-        "ok=true; otherwise report the error. Never paste whole file contents instead of "
-        "sending. Secret files (.env, keys, keystores) are refused."
+        "ok=true; otherwise report the error. If a file is not found, the error lists "
+        "similar_files — send the closest real match(es) and state their exact names. Never "
+        "paste whole file contents instead of sending. Secret files (.env, keys, keystores) are refused."
     ),
     "parameters": {
         "type": "object",

@@ -8,7 +8,7 @@ Components:
 
 | Layer | Component | Where | Port |
 |---|---|---|---|
-| LLM engine | `llama.cpp` b12977 (Snapdragon build, Hexagon HTP) | `/data/local/tmp/llama-b12977` | 8080 |
+| LLM engine | `llama.cpp` b13721 (Snapdragon build, Hexagon HTP) | `/data/local/tmp/llama-b13721` | 8080 |
 | Model management | `npu-helper.py` (Termux, Python) | `~/.hermes/scripts/` | 9120 |
 | Agent | Hermes Agent v0.23.6 canary (Termux, venv Python 3.14) | `$PREFIX/lib/hermes-agent` | 8642 (API), 9119 (dashboard) |
 | Bot | Hermes Telegram platform (`python-telegram-bot`) | inside Hermes | — |
@@ -34,7 +34,7 @@ Components:
 ## What is downloaded externally (not included in the repository)
 
 - Hermes Agent — NousResearch APT repository (`hermes-install.sh`).
-- `llama.cpp` b12977 Snapdragon build (GitHub release, ~72 MB archive).
+- `llama.cpp` b13721 Snapdragon build (GitHub release, ~77 MB archive).
 - GGUF models (HuggingFace): GPT-OSS-20B MXFP4, Qwen3-30B-A3B-Instruct-2507 Q2_K, Qwen3-Coder-30B-A3B abliterated Q2_K, WhiteRabbitNeo/Cyber 9B Q4, Qwen3-14B abliterated Q4, Hermes-4-14B Q4, DeepSeek-Coder-V2-Lite Q2_K, Qwen2.5-0.5B smoke — see [03](03-models-and-npu-helper.md).
 - Qwen3-VL-2B-Instruct Q4_K_M + mmproj Q8_0 (Vision) — see [07](07-vision.md).
 - `stable-diffusion.cpp` (build `sd-cli-vkhex`), turnip libraries (Mesa), SD-Turbo (`sd_turbo.safetensors`, 5.21 GB), SDXL-Turbo (`sd_xl_turbo_1.0_fp16.safetensors`, 6.94 GB), Real-ESRGAN x4plus (67 MB) — see [08](08-image-generation.md).

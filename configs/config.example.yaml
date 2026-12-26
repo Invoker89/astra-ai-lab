@@ -34,6 +34,30 @@ auxiliary:
     model: qwen3-vl-2b-instruct
     api_key: local
     timeout: 900
+  # Фоновая генерация заголовков сессий отключена: раньше давала таймауты 30 с и занимала
+  # единственный слот NPU (каждый вызов выбивал KV-кэш). Откат: убрать блок.
+  title_generation:
+    enabled: false
+    model_upgrade_enabled: false
+
+# Прогрессивное раскрытие инструментов Hermes (tool_search/tool_describe/tool_call) отключено:
+# все инструменты выбранных тулсетов видны модели сразу (telegram: 14 tools / 18.9 КБ схем).
+tools:
+  tool_search:
+    enabled: "off"
+
+# Стриминг ответов в Telegram (черновик/правки сообщения по мере генерации).
+streaming:
+  enabled: true
+
+# Kanban-диспетчер в gateway не используется — отключаем фоновый тик раз в минуту
+# (он писал memory-pressure warning в лог и не нужен без kanban-задач).
+kanban:
+  dispatch_in_gateway: false
+  notify_in_gateway: false
+# Терминал: кап foreground-таймаута (по умолчанию 600 с) задаётся env
+# TERMINAL_MAX_FOREGROUND_TIMEOUT=2400 в scripts/extra/autostart.sh, scripts/npu-helper.py и
+# scripts/restart_gateway.py (в config.yaml ключа max_foreground_timeout нет).
 
 # Chromium в Termux (x11-repo) для инструмента browser_exec.
 browser:
@@ -55,6 +79,16 @@ plugins:
 
 # Профиль инструментов для API-сервера (набор меняется helper'ом под модель).
 platform_toolsets:
+  # Telegram: минимальный набор под задачи бота (8 тулсетов, 14 инструментов).
+  telegram:
+  - terminal
+  - file
+  - skills
+  - web
+  - vision
+  - image_gen
+  - telegram_send
+  - cronjob
   api_server:
   - browser
   - clarify

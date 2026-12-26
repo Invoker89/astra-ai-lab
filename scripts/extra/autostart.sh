@@ -2,6 +2,7 @@
 export HOME=/data/data/com.termux/files/home
 export PREFIX=/data/data/com.termux/files/usr
 export TMPDIR="$PREFIX/tmp"
+export TERMINAL_MAX_FOREGROUND_TIMEOUT=2400
 export PATH="$PREFIX/bin:$PREFIX/bin/applets:$PATH"
 mkdir -p "$TMPDIR"
 

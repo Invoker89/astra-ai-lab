@@ -25,7 +25,7 @@ hermes --version                         # ожидаем 0.23.x
 इसके बाद `hermes setup` / `~/.hermes/config.yaml` और `~/.hermes/.env` — देखें [04](04-hermes-agent.md), [05](05-telegram-bot.md)। **Gateway अभी शुरू न करें** (पहले NPU/helper), या शुरू करें और बाद में `restart_gateway.py` से restart करें।
 
 ### Step 3. NPU engine और model (root)
-1. `/data/local/tmp/llama-b12977/` और libraries (libcdsprpc, OpenCL) deploy करें — [03](03-models-and-npu-helper.md)।
+1. `/data/local/tmp/llama-b13721/` और libraries (libcdsprpc, OpenCL) deploy करें — [03](03-models-and-npu-helper.md)।
 2. Active model की config रखें:
    ```sh
    adb push configs/npu-active.example.conf /data/local/tmp/npu-active.conf

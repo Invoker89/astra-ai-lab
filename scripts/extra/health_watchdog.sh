@@ -3,7 +3,20 @@
 export HOME=/data/data/com.termux/files/home
 export PREFIX=/data/data/com.termux/files/usr
 export PATH="$PREFIX/bin:/system/bin:$PATH"
+# Окно обслуживания: пока существует ~/.hermes/.maintenance — молчим (touch на время ручных работ).
+[ -f "$HOME/.hermes/.maintenance" ] && exit 0
 problems=""
+
+# Свежий перезапуск NPU-сервера (hexserver.log обновлён <150 с назад): helper/gateway/npu могут быть ещё
+# не готовы — это не сбой (убирает ложные алерты при рестартах llama-server и переключении модели).
+recent_restart=0
+if [ -f /data/local/tmp/hexserver.log ]; then
+  log_mtime=$(stat -c %Y /data/local/tmp/hexserver.log 2>/dev/null || echo 0)
+  now=$(date +%s)
+  if [ "$log_mtime" -gt 0 ] && [ $((now - log_mtime)) -ge 0 ] && [ $((now - log_mtime)) -lt 150 ]; then
+    recent_restart=1
+  fi
+fi
 
 st=$(curl -s -m 5 http://127.0.0.1:9120/status 2>/dev/null)
 if [ -z "$st" ]; then
@@ -16,7 +29,9 @@ try:
  ok=bool(d.get('ok')) and d.get('gateway')==200 and bool(d.get('npu_health'))
  print('ok' if ok else ('skip' if busy else 'bad'))
 except Exception: print('bad')" 2>/dev/null)
-  [ "$chk" = "bad" ] && problems="$problems helper/gateway/npu"
+  if [ "$chk" = "bad" ] && [ "$recent_restart" = "0" ]; then
+    problems="$problems helper/gateway/npu"
+  fi
 fi
 
 sd=$(curl -s -m 5 http://127.0.0.1:9120/sd/status 2>/dev/null)

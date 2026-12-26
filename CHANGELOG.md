@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [v1.0.10] — 2026-12-26
+
+Ускорение движка на Hexagon NPU (b13721 + KV K f16/V q8_0 + ngram-mod), ускорение и починка Hermes-агента (title off, tool_search off, streaming, терминал без background-промоушена), защита от ложных алертов watchdog и обучение бота работе с файлами.
+
+### Changed
+- Движок: официальный prebuilt **llama.cpp b13721** (`1.2.0-dev`, commit 9835ebd03, Snapdragon Android arm64, ~77 МБ) вместо b12977 (`/data/local/tmp/llama-b13721`; старый `llama-b12977` оставлен для VLM/fallback). `scripts/hex-server-generic.sh`: `D=/data/local/tmp/llama-b13721`, `GGML_HEXAGON_POWER_MODE=burst` явно (`performance` в билде неизвестен и падал в burst), KV `-ctk f16 -ctv q8_0`.
+- `configs/npu-active.example.conf`: `EXTRA_ARGS='--spec-type ngram-mod --spec-ngram-mod-n-match 16 --spec-ngram-mod-n-min 24 --spec-ngram-mod-n-max 64'`.
+- Hermes (`configs/config.example.yaml`): `auxiliary.title_generation.enabled: false` (+`model_upgrade_enabled`), Telegram-профиль 8 тулсетов (`terminal, file, skills, web, vision, image_gen, telegram_send, cronjob`), `tools.tool_search.enabled: "off"`, `streaming.enabled: true`, `kanban.dispatch_in_gateway: false`/`notify_in_gateway: false`.
+- `scripts/extra/autostart.sh`, `scripts/npu-helper.py`, `scripts/restart_gateway.py`: `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` — `terminal.timeout=2000` больше не превращает команду в background-процесс с `process_manage poll`.
+- `configs/SOUL.example.md` (и `SOUL.md`): блок «Terminal and Android storage rules» — не указывать таймаут (≤120), `/sdcard`/`/storage/emulated/0` только через `su -c`, точные имена файлов/отправка похожих при отсутствии, не отвечать на системные уведомления, выполнять а не пересказывать; плюс «Tool economy».
+- `scripts/plugin-telegram-send/__init__.py`: при `file not found` возвращает `similar_files` (до 6 похожих файлов в папке) и `hint`; описание инструмента дополнено.
+- `scripts/extra/health_watchdog.sh`: окно обслуживания `~/.hermes/.maintenance` и пропуск ложного алерта helper/gateway/npu в первые 150 с после перезапуска llama-server (по mtime `hexserver.log`).
+- Docs RU/EN/HI: `docs/03` (b13721, параметры лаунчера, таблица ускорения), `docs/04` (настройки скорости Hermes и поведение), `docs/11` (новые записи: файл не найден/`similar_files`, timeout 2000/background, `/sdcard` через su), `docs/01`, `docs/02`, `docs/10`, `docs/12` (переход на b13721); README v1.0.10.
+
+### Verified (26.12.2026)
+- Сервер (GPT-OSS-20B MXFP4, ~500 ток. промпт, temp=0): b12977+K q8_0 — continue 552.6/16.48 tok/s, code 80.6/17.07; KV K f16/V q8_0 +25% prefill; b13721 + KV mix + ngram mid — continue 733–744/17.5, code 86.6/18.1, copy400 166 tok/s (3.1 с). Длинный промпт 845/2457/4849/9659 → 764/912/878/801 tok/s.
+- Проверено и отклонено: `f16/f16` KV (ломает copy — баг FA Hexagon), `q4_0` KV (краш на старте), EAGLE-3-драфт (2–4× медленнее: 1.6–9.8 tok/s), `--n-cpu-moe 2/4/8` (prefill 229/140/78 tok/s), `-ub 256` (−19% prefill), `-b`, `-tb`, `-np 2` (одиночный), `--cache-reuse`, `MM_SELECT=2`, `OPPOLL=1`, `NHVX`, `-t 4/8`, CPU-affinity, `prio` — без выигрыша; Adreno OpenCL 111.5/3.3 tok/s, CPU-only 30.8/10.4.
+- Бот после `/new` (15:36): `terminal ls -1` без timeout, 0.2 с, без background; холодный ответ 15.7 с (9103 токена промпта), второй 8.7 с (99 ток., кэш 98%); `telegram_send_file` с несуществующим `install.log` вернул 5 `similar_files`; 3 реальных install-лога доставлены (`ok: true`).
+- `health_watchdog.sh`: синтаксис ok, при простое молчит, с флагом `.maintenance` — 0 байт; gateway перезапущен, kanban-тик отключён.
+
 ## [v1.0.9] — 2026-12-21
 
 Battery and cooling mode in the morning digest; the bot learns how to read battery status with root.

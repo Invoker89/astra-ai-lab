@@ -16,7 +16,7 @@
 - यह GPT-OSS-20B agent की खासियत है: ज़्यादातर समय छिपे reasoning tokens और generation में जाता है (NPU prefill 150–400 tok/s, decode 6–11 tok/s)। `gateway.log` में `response ready: ... time=... api_calls=...` और `/data/local/tmp/hexserver.log` में `prompt eval time`/`eval time` जाँचें।
 - **तेज़ी (20.12.2026 को मापी गई):**
   - `~/.hermes/config.yaml` में `agent.reasoning_effort: low` (`hermes config set agent.reasoning_effort low`, फिर gateway restart): «Ответь одним словом: ок» पर model 336 के बजाय 17–38 tokens बनाता है; tool-call test 75.7 से 41.0 s (balanced) हो गया, tool-calling correctness बनी रही। medium पर वापस: `hermes config unset agent.reasoning_effort` + gateway restart। अगर जटिल tool-call quality गिरे तो `medium` करें या `low` सिर्फ़ साधारण chat के लिए रखें।
-  - `/data/local/tmp/hex-server-generic.sh` में `GGML_HEXAGON_POWER_MODE=performance` (`balanced` के बजाय) + NPU server restart: decode 10.9 tok/s बनाम 6–8, prefill 409 बनाम 357 tok/s, warm API reply 2 s (restart के बाद पहला request ठंडे 8853-token prefill के लिए ~20–25 s), warm tool-call test 5.7 s। test के बाद battery 31.3 °C, thermal zone ~42.8 °C — गर्मी पर नज़र रखें; battery बचाने के लिए `balanced`/`power_saver` पर लौटें।
+  - `/data/local/tmp/hex-server-generic.sh` में `GGML_HEXAGON_POWER_MODE=burst` (`balanced` के बजाय) + NPU server restart: decode 10.9 tok/s बनाम 6–8, prefill 409 बनाम 357 tok/s, warm API reply 2 s (restart के बाद पहला request ठंडे 8853-token prefill के लिए ~20–25 s), warm tool-call test 5.7 s। test के बाद battery 31.3 °C, thermal zone ~42.8 °C — गर्मी पर नज़र रखें; battery बचाने के लिए `balanced`/`power_saver` पर लौटें।
   - gateway/llama-server restart के बाद पहला request हमेशा धीमा होता है (ठंडा KV cache); उसी/मिलते-जुलते context में अगले requests तेज़ होते हैं।
 - विकल्प: «Быстрый универсал» (Qwen3-30B-A3B Q2_K) slot, पर tests में «बुद्धि» कम और RAM भी कम; GPT-OSS मुख्य रखा गया है।
 - एक साथ भारी tasks (SDXL, कई agent cron) न चलाएँ — NPU एक ही है।
@@ -112,3 +112,16 @@
 
 **Model/slot rollback करना है।**
 - `python ~/.hermes/skills/model-control/model_control.py switch "Умный универсал"` (या दूसरा slot)। आख़िरी रास्ते के तौर पर `~/.hermes/npu-active.conf` में `SOURCE` हाथ से ठीक करें और helper/NPU server restart करें।
+
+## बॉट के बर्ताव की ठीक-ठाक (26.12.2026)
+
+**बॉट «नहीं समझता», `process_manage poll` भेजता है और सिस्टम नोटिफ़िकेशन पर «Understood.» लिखता है।**
+- वजह: मॉडल `terminal.timeout=2000` देता था; Hermes (600 सेकंड की सीमा) कमांड को background प्रोसेस बना देता था, फिर मॉडल उसे poll करता और `[IMPORTANT: Background process ...]` / `[INTERNAL NOTIFICATION ...]` संदेशों का जवाब देता था। ठीक किया: `TERMINAL_MAX_FOREGROUND_TIMEOUT=2400` (`autostart.sh`/`npu-helper.py`/`restart_gateway.py`) और `SOUL.md` में नियम (timeout न दें; सिस्टम नोटिफ़िकेशन का जवाब न दें; `ls -alh` की जगह `ls -1`)। `/new` के बाद जाँचा: `terminal ls -1` बिना timeout, 25.9 सेकंड में जवाब (2 API कॉल), कोई background या फ़ालतू संदेश नहीं। SOUL बदलने पर `/new` भेजें।
+- नोट: b13721 में `GGML_HEXAGON_POWER_MODE=performance` अब मान्य नहीं (burst पर गिरता है); लॉन्चर में अब साफ़ `burst`, KV `-ctk f16 -ctv q8_0`, `ngram-mod` 16/24/64 और आधिकारिक prebuilt b13721 — देखें [03](03-models-and-npu-helper.md#engine-acceleration-2026-12-26)।
+
+**बॉट कहता है «फ़ाइल नहीं मिली» / ग़लत फ़ाइल भेजता है (जैसे `install.log`)।**
+- `telegram_send_file` अब फ़ाइल न मिलने पर `similar_files` (उसी फ़ोल्डर की 6 तक मिलती-जुलती फ़ाइलें) और `hint` लौटाता है; `SOUL.md` कहता है कि नज़दीकी असली फ़ाइलें भेजें और सटीक नाम बताएं। उदाहरण: `~/` में `install.log` नहीं है, पर `hermes-install.log`, `chromium-install.log`, `hermes-install2.log` हैं।
+- `/storage/emulated/0` की फ़ाइलें पहले Termux home में कॉपी करें (`su -c 'cat /storage/emulated/0/...' > ~/file`), फिर `telegram_send_file` से भेजें। सीक्रेट फ़ाइलें अब भी मना हैं।
+
+**`/sdcard` / `/storage/emulated/0`: बॉट टर्मिनल में Permission denied.**
+- Termux यूज़र को storage-permission नहीं है (`~/storage` नहीं)। root से करें: `su -c 'ls -la /storage/emulated/0/'` (आख़िर में स्लैश से डिरेक्टरी का कंटेंट; बिना स्लैश `ls /sdcard` सिर्फ़ सिमलिंक दिखाता है)।

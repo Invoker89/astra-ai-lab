@@ -112,7 +112,7 @@ tar czf ~/storage/downloads/hermes-cfg-$(date +%Y%m%d-%H%M).tar.gz \
 
 1. Termux (F-Droid/GitHub) + пакеты + разрешения батареи; по желанию root (Magisk) для NPU/автозапуска.
 2. Установить Hermes Agent ([04](04-hermes-agent.md)); проверить `hermes --version`.
-3. Развернуть `llama.cpp` b12977, `npu-active.conf`, скрипты запуска; скачать GGUF-модели.
+3. Развернуть `llama.cpp` b13721, `npu-active.conf`, скрипты запуска; скачать GGUF-модели.
 4. Восстановить `~/.hermes` (скрипты, config, .env, skills, plugins, cron); выставить права `chmod 600 ~/.hermes/.env`.
 5. Установить helper-зависимости: Python-пакеты Hermes venv (telegram и др. — см. [05](05-telegram-bot.md)), `vision-proxy.py`, при необходимости — модели Vision ([07](07-vision.md)) и SD ([08](08-image-generation.md)).
 6. Включить плагин `image_gen/local-sd` при использовании картинок; перезапустить gateway.

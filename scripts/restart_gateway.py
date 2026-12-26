@@ -12,6 +12,10 @@ ENV.update({
     "PREFIX": PREFIX,
     "TMPDIR": PREFIX + "/tmp",
     "PATH": PREFIX + "/bin:" + PREFIX + "/bin/applets:" + os.environ.get("PATH", ""),
+    # Терминал Hermes: кап foreground-таймаута (по умолчанию 600 с); >600 с превращает команду в
+    # background-процесс. Модель любит timeout=2000 — поднимаем кап, чтобы обычные команды
+    # оставались foreground (SOUL всё равно просит timeout не указывать).
+    "TERMINAL_MAX_FOREGROUND_TIMEOUT": "2400",
 })
 
 
